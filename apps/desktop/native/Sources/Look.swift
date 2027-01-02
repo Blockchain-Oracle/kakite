@@ -204,7 +204,7 @@ private final class Looker {
 
   private let isWanted: () -> Bool
 
-  init(window: CGRect, never: Never, isBrowser: Bool = false, isWanted: @escaping () -> Bool = { true }) { self.window = window; self.never = never; self.isBrowser = isBrowser; self.isWanted = isWanted; until = Date(timeIntervalSinceNow: longestLook) }
+  init(window: CGRect, never: Never, isBrowser: Bool = false, within: TimeInterval = longestLook, isWanted: @escaping () -> Bool = { true }) { self.window = window; self.never = never; self.isBrowser = isBrowser; self.isWanted = isWanted; until = Date(timeIntervalSinceNow: within) }
 
   private func mayGoOn() -> Bool {
     if leftOutSite != nil { return false }
@@ -213,9 +213,9 @@ private final class Looker {
     return false
   }
 
-  func all(in element: AXUIElement) -> [Seen] {
+  func all(in element: AXUIElement, isPage: Bool = false) -> [Seen] {
     var found: [Found] = []
-    read(element, Way(clip: window), into: &found)
+    read(element, Way(clip: window, isPage: isPage), into: &found)
     // The nearest first: what comes right after what they see matters more than what's far down.
     let waiting = found.enumerated().compactMap { at, one -> (Int, AXUIElement, Int, CGFloat)? in if case let .later(element, block, far) = one { (at, element, block, far) } else { nil } }
     var further: [Int: [Found]] = [:]
@@ -424,6 +424,12 @@ func words(in window: AXUIElement, by never: Never) -> [Seen]? {
   guard let its = frame(of: window) else { return [] }
   let looker = Looker(window: its, never: never), found = looker.all(in: window)
   return looker.leftOutSite == nil ? found : nil
+}
+
+/// A part of a page, for somebody who waits for it. Nil when there was no time for all of it.
+func pieces(in part: AXUIElement, seenIn window: CGRect, by never: Never, within: TimeInterval) -> [Seen]? {
+  let looker = Looker(window: window, never: never, within: within), found = looker.all(in: part, isPage: true)
+  return looker.leftOutSite == nil && !looker.isCut ? found : nil
 }
 
 /// The window they're in, as it is now: is it one that's left out, and what is it called? Nothing that's read for this is kept.

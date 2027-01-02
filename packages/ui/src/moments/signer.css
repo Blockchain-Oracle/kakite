@@ -1,261 +1,221 @@
-/* Somebody signs to you. They stand on the page, cut out, with nothing round them, and the words are under them in Kakite's black. */
-.signer {
-  --wide: 380px;
+/* Somebody signs to you: cut out, with nothing round them. They come up from behind an edge, the paper's or the screen's, and go down behind it again. */
+.who-signs {
   position: fixed;
   z-index: 8;
-  right: clamp(0px, var(--right, var(--shape-from-edge)), calc(100vw - var(--wide)));
-  bottom: clamp(0px, var(--bottom, 18px), calc(100dvh - 160px));
-  width: min(var(--wide), calc(100vw - 24px));
-  touch-action: none;
+  bottom: 0;
+  left: var(--left);
+  width: var(--wide);
+  height: calc(var(--tall) + var(--base));
+  /* Only the edge they stand behind cuts them off. */
+  clip-path: inset(-100vh -100vw 0);
+  pointer-events: none;
   user-select: none;
-  cursor: grab;
+  transition:
+    left 0.46s var(--spring),
+    width 0.46s var(--spring);
 }
-.signer[data-side='left'] {
-  left: var(--shape-from-edge);
-  right: auto;
+.who-signs[data-moves] {
+  transition: none;
 }
-.signer[data-size='small'] {
-  --wide: 290px;
+.signer-person {
+  position: absolute;
+  inset: auto 0 var(--base);
+  transform: translateY(calc(100% + var(--base) + 6px));
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.9, 0.5);
+  /* A thin light edge, so dark hair never runs into a dark page. */
+  filter: drop-shadow(0 0 0.7px #ffffffa6) drop-shadow(0 10px 22px #0006);
 }
-.signer[data-size='big'] {
-  --wide: 560px;
+.who-signs[data-up] .signer-person {
+  transform: none;
+  transition-duration: 0.7s;
+  transition-timing-function: var(--slow);
 }
-.signer[data-moves] {
-  cursor: grabbing;
-}
-.stands canvas {
+.signer-person canvas {
   display: block;
   width: 100%;
   height: auto;
-  pointer-events: none;
 }
-.signer:not([data-there]) .stands {
+/* Beside them there's nothing in their picture, and a press there is for what lies behind it. */
+.signer-person .hold {
+  position: absolute;
+  inset: 6% 24% 0;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+.who-signs[data-moves] .hold {
+  cursor: grabbing;
+}
+
+/* On a paper. The paper goes down first, and then they come up behind it. */
+.signer-stage {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+}
+.who-signs[data-on='paper'] {
+  position: absolute;
+  z-index: 0;
+  left: auto;
+  right: 3%;
+}
+.who-signs[data-on='paper'] .signer-person canvas {
+  width: auto;
+  height: var(--tall);
+  margin-left: auto;
+}
+.who-signs[data-on='paper'][data-up] .signer-person {
+  transition-delay: 0.16s;
+}
+.who-signs[data-on='paper'] .hold {
   display: none;
 }
-.under {
-  position: relative;
-  padding: 14px 18px 16px;
-  border-radius: 24px;
-  background: var(--black);
-  color: var(--on-black);
-  box-shadow: 0 0 0 1px var(--black-edge);
-}
-.under p {
-  padding-right: 34px;
-  font-size: 20px;
-  font-weight: 540;
-  line-height: 1.38;
-  text-wrap: pretty;
-  overflow-wrap: anywhere;
-}
-.under p.all {
-  max-height: 34dvh;
-  overflow: auto;
-}
-.under p b {
-  font-weight: 640;
-  text-decoration: underline 2px var(--marker);
-  text-underline-offset: 4px;
-}
-.under small {
-  display: block;
-  padding: 0 34px 5px 0;
-  font-size: 16px;
-  line-height: 1.35;
-  color: var(--quiet);
-}
-.under p small,
-.under p + small {
-  padding-top: 6px;
-}
-.under small.of {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  line-clamp: 2;
-}
-.under small.address {
-  padding: 5px 0 0;
-  user-select: text;
-  overflow-wrap: anywhere;
-}
-.under .away {
+
+/* What they sign, when it stands nowhere else. */
+.their-words {
   position: absolute;
-  right: 8px;
-  top: 7px;
+  inset: auto 7% 0;
+  height: var(--base);
   display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 13px;
-  color: var(--quiet);
+  place-content: center;
+  padding: 0 16px;
+  border-radius: 22px 22px 0 0;
+  background: #000;
+  color: #fff;
+  text-align: center;
+  font: 600 clamp(17px, calc(var(--wide) * 0.054), 25px) / 1.22 var(--says);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  transition: transform 0.5s var(--spring);
+  animation: comes-up 0.5s var(--spring);
 }
-.under .away:hover,
-.under .captions:hover {
-  background: var(--key);
-  color: var(--on-black);
+@keyframes comes-up {
+  from {
+    transform: translateY(101%);
+  }
 }
-.under .gap {
-  padding-top: 12px;
+.their-words[data-gone] {
+  transform: translateY(100%);
+  visibility: hidden;
+  transition:
+    transform 0.5s cubic-bezier(0.4, 0, 0.9, 0.5),
+    visibility 0s 0.5s;
 }
-.under > .gap:first-of-type:nth-child(2) {
-  padding: 0 40px 0 0;
+.their-words::before,
+.their-words::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 100%;
+  width: 13px;
+  height: 13px;
+  background: radial-gradient(circle at 0 0, #0000 12.5px, #000 13px);
 }
-.under .gap svg {
-  flex: none;
+.their-words::after {
+  right: auto;
+  left: 100%;
+  transform: scaleX(-1);
 }
-.under .captions {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 36px;
-  margin-left: auto;
-  border-radius: 12px;
-  color: var(--quiet);
+.their-words small {
+  margin-bottom: 4px;
+  font: 480 14.5px/1.2 var(--says);
+  letter-spacing: 0;
+  color: #b9c1c2;
 }
-.under .spinner {
-  display: inline-block;
-  width: 18px;
-  height: 18px;
-  vertical-align: -2px;
+.their-words p {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  animation: seen 0.26s ease;
 }
-.under :focus-visible {
-  outline-color: var(--marker);
+.their-words b {
+  font-weight: inherit;
+}
+/* The marker runs along under them, about as long as the sentence takes. */
+.their-words p > span {
+  background: linear-gradient(#d5f53b, #d5f53b) 0 100% / 100% 3px no-repeat;
+  animation: runs-under var(--for) linear;
+}
+@keyframes runs-under {
+  from {
+    background-size: 0% 3px;
+  }
 }
 
+/* Where they stand on the page: pale while you wait, and the sentence they're at strong. */
+::highlight(kakite-signed) {
+  background-color: #d5f53b4d;
+}
+::highlight(kakite-signing) {
+  background-color: #d5f53b;
+  color: #12191a;
+}
+
+/* What's said and what can be pressed beside them. */
+.signer-says:not([data-again]) {
+  max-width: 400px;
+}
+.shape:has(.signer-says) {
+  --shape-width: min(400px, 100vw - 16px);
+}
+.shape:has(.signer-says[data-again]) {
+  --shape-width: min(360px, 100vw - 16px);
+}
 @media (min-width: 720px) {
-  /* Nothing of Kakite's is behind a face or a hand. */
-  [data-signer] .shape-in {
-    max-height: max(76px, calc(100dvh - var(--signer-height, 0px) - 34px));
+  .signer-says:has(.pills > :nth-child(4)) {
+    max-width: none;
   }
-  [data-signer='alone'] .shape .reply:not(:has([data-asks])) {
-    display: none;
+  .signer-says .pills {
+    flex-wrap: nowrap;
   }
 }
+.signer-says[data-again]:has(.their-text) {
+  flex-wrap: wrap;
+}
+.signer-says[data-again] .their-text {
+  order: 1;
+  flex-basis: 100%;
+  margin-top: 0;
+}
+.signer-says .their-text {
+  max-height: 34dvh;
+  margin-top: 8px;
+  overflow: auto;
+  font: 400 20px/1.3 var(--yours);
+  text-align: left;
+}
+.signer-acts {
+  display: contents;
+}
+/* It would hold a gap open. */
+.signer-acts:empty {
+  display: none;
+}
+.signer-row[data-look='pills'] {
+  display: contents;
+}
+.signer-row:not([data-look='pills']) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 @media (max-width: 719px) {
-  /* A phone has no room beside them, so they stand on a wall of their own, light where the hands are, right above Kakite. */
-  .signer,
-  .signer[data-size] {
-    z-index: 6;
-    right: 0;
-    left: 0;
-    bottom: var(--shape-height, 150px);
-    width: auto;
-    cursor: default;
-  }
-  /* Playback can continue after leaving Talk with the composer closed. */
-  body:has(.places):has(.shape[hidden]):not(:has(.library-aside)) .signer {
+  .who-signs[data-on='edge'] {
     bottom: var(--phone-navigation);
   }
-  /* The bar grows up to them. Until it's there, what's open between them is black. */
-  .signer::after {
-    content: '';
-    position: absolute;
-    inset: calc(100% - 1px) 0 auto;
-    height: 100dvh;
-    background: var(--black);
-    pointer-events: none;
-  }
-  .signer .under {
-    border-radius: 30px 30px 0 0;
-    box-shadow: none;
-    padding: 18px 20px 6px;
-  }
-  .signer[data-there] {
-    top: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    background: light-dark(linear-gradient(#cddcff, #fbe0e0), linear-gradient(#3a4663, #5a4a58));
-  }
-  .signer .stands {
-    display: grid;
-    justify-items: center;
-    min-height: 0;
-    flex: 1;
-    align-items: end;
-  }
-  /* A hand goes out to the very edge of the picture. So all of its width is always there. */
-  .signer .stands canvas {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    object-position: bottom;
-  }
-  .signer[data-size='small'] .stands canvas {
-    width: 74%;
-  }
-  [data-signer] .shape {
-    border-radius: 0;
-    box-shadow: none;
-  }
-  /* Nobody came. What went wrong stands above all of what was said. */
-  [data-signer='none'] .shape-in {
-    max-height: calc(100dvh - var(--signer-height, 0px) - 14px);
-  }
-  [data-signer]:not([data-signer='none']) .shape :is(.reply:not(:has([data-asks='now'])), .part-here) {
-    display: none;
-  }
-  /* What it says is being signed right above. What waits for a press stays. */
-  [data-signer]:not([data-signer='none']) .shape .reply:has([data-asks='now']) {
-    max-height: 34dvh;
-    overflow: auto;
-  }
-  [data-signer]:not([data-signer='none']) .shape .reply:has([data-asks='now']) > :not(.gap, .rows:has(button)) {
-    display: none;
-  }
 }
-
-/* choosing who */
-.cast {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  padding: 6px 6px 12px;
-}
-.cast button {
-  display: grid;
-  justify-items: center;
-  gap: 9px;
-  font-weight: 560;
-  color: var(--soft);
-}
-.cast .stage {
-  position: relative;
-  width: 100%;
-  height: 208px;
-  overflow: hidden;
-  border-radius: 26px;
-  background: var(--fill);
-}
-.tip + .foot {
-  padding-bottom: 26px;
-}
-.cast video {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: auto;
-  max-width: none;
-  height: 96%;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-.cast [data-checked] {
-  color: var(--ink);
-}
-.cast [data-checked] .stage {
-  box-shadow:
-    0 0 0 3px var(--paper),
-    0 0 0 6px var(--ink);
-}
-@media (max-width: 719px) {
-  .cast {
-    gap: 9px;
+@media (prefers-reduced-motion: reduce) {
+  .who-signs,
+  .signer-person {
+    transition: none;
   }
-  .cast .stage {
-    height: 128px;
-    border-radius: 22px;
+  .their-words,
+  .their-words p,
+  .their-words p > span {
+    animation: none;
   }
 }

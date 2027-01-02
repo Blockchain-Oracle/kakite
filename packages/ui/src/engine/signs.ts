@@ -10,13 +10,14 @@ const ON_THE_WAY_MS = 5_000,
 
 export type Size = 'small' | 'middle' | 'big'
 export type Side = 'left' | 'right'
-/** From the right and the bottom, in points, when they were dragged. Without it they stand on their side. */
+/** From the right and the bottom, in points. */
 type At = { right: number; bottom: number }
 export type Stands = {
   size: Size
   side?: Side
+  /** Dragged along the lower edge, so far from the right. Without it they stand beside the words, or on their side. */ right?: number
   /** Somewhere else while they're in a call: faces and slides are there. */ inCall?: At
-} & Partial<At>
+}
 const NAME = 'kakite-signer',
   USUAL: Stands = { size: 'middle' }
 

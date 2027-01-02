@@ -9,6 +9,7 @@ import { InForm } from '@kakite/ui/moments/form'
 import { GoesOn } from '@kakite/ui/moments/goes-on'
 import { Heap } from '@kakite/ui/moments/heap'
 import { Inbox } from '@kakite/ui/moments/inbox'
+import { LetterFrom } from '@kakite/ui/moments/letter-from'
 import { Attached } from '@kakite/ui/moments/papers'
 import { Several } from '@kakite/ui/moments/several'
 import { TheirCode } from '@kakite/ui/moments/their-code'
@@ -46,6 +47,7 @@ export const showsAtNotch = ({ says, hang, next, look, begun, instead }: Notch):
   },
   several: (its) => hang(createElement(Several, { its, done: next })),
   inbox: (its, words) => hang(createElement(Inbox, { its, words, look, begun, done: next })),
+  letter: (its, words) => hang(createElement(LetterFrom, { its, words, look, begun, done: next })),
   heap: (its, words) => hang(createElement(Heap, { its, words, begun, done: next })),
   papers: (its, words) => hang(createElement(Attached, { its, words, look, begun, done: next })),
   day: (its, words) => hang(createElement(YourDay, { its, words, done: next })),

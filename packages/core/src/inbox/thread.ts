@@ -25,6 +25,7 @@ export type Thread = {
   about?: string
   /** The oldest first. Never empty. */ said: Message[]
   /** Something in it hasn't been read there yet. */ isNew?: true
+  /** Nobody wrote it by hand, so nobody reads an answer to it. They asked for it by name all the same. */ isNotice?: true
   /** So many more people read it. */ others?: number
   /** Where it opens in that app. */ link?: string
   /** It lies in their calendar, and wants a yes or a no. Of one that comes again it's the first time. */ invites?: Event

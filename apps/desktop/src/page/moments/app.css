@@ -117,3 +117,7 @@ form button {
   color: #fff;
   font: inherit;
 }
+main[data-right] {
+  margin-left: auto;
+  width: 340px;
+}

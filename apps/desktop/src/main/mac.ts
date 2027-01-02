@@ -15,6 +15,7 @@ import type { Asked, Cursor, Goes, Insert, Landed, Selected } from '../contract.
 type Addon = { call: (name: string, input: string) => Promise<string>; listen: (hear: (news: string) => void) => void }
 type News = {
   foreground?: object
+  /** They let go of the mouse, and may have marked something with it. */ marked?: object
   key?: { name: string; isDown: boolean }
   learned?: { key: Pressed }
   also?: { app: string }
@@ -75,6 +76,14 @@ export const offerPlace = (rules: {
 }) => call<{ app?: string; name: string; pid: number } | null>('offerPlace', rules)
 /** Seconds without a key are a pause. `null`: it stops. */
 export const watchTyping = (pause: number | null) => call<boolean>('watchTyping', pause)
+export const watchMarking = (isOn: boolean) => call<boolean>('watchMarking', isOn)
+/** The app they've marked something in that they can only read. Never what it was. */
+export const markedPlace = (rules: {
+  never: Never
+  notIn: readonly string[]
+  /** So many letters, or it isn't worth signing. */ least: number
+  idle: number
+}) => call<number | null>('markedPlace', rules)
 export const watchMirroring = () => call<boolean>('watchMirroring')
 
 export type Never = {

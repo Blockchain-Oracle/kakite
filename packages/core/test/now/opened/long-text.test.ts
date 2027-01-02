@@ -13,6 +13,8 @@ test('a long letter: its own title, and all of it from the greeting to the name'
   assert.deepEqual(its?.spots, [{ piece: 4 }])
   assert.match(its!.words, /^Dear tenant,\n\nSince you moved in/)
   assert.match(its!.words, /Kind regards,\n\nPetra Hartmann$/)
+  // Whoever signs it marks each sentence where it stands, so every paragraph has to be found again.
+  assert.equal(its!.reads.map(({ words }) => words).join('\n\n'), its!.words)
 })
 test('an article, without the headlines under it', () => {
   const its = find(ARTICLE)

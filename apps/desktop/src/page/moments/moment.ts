@@ -29,6 +29,7 @@ export type Moment = {
     name: string
     says: string[]
     selected?: string | undefined
+    /** At the right of the screen, where whoever signs would stand otherwise. */ isRight?: boolean
     /** They write to somebody there, and this lies in the box. */ box?: string
     /** What Kakite asks about by itself, and draws its line under. */ about?: string
     /** A page to fill in, and then nothing else of this. */ form?: ALibrary

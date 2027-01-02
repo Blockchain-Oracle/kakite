@@ -223,13 +223,20 @@
 [data-size='small'] > .you-here {
   height: 45px;
 }
-[data-size='small'] .mirror {
+[data-size='small'] :is(.mirror, .no-camera) {
   position: absolute;
   left: 8px;
   top: 7px;
   width: 44px;
   height: 31px;
   border-radius: 9px;
+}
+[data-size='small'] .no-camera {
+  background: #17191a;
+}
+[data-size='small'] .no-camera svg {
+  width: 16px;
+  height: 16px;
 }
 [data-size='small'] .hand-movement {
   left: 60px;
@@ -238,6 +245,22 @@
 }
 [data-size='small'] :is(.shut, .watch:not(:has(.got)), .watch-me) {
   display: none;
+}
+/* At the notch, while somebody signs: you, Stop, and the line that moves with their hands. */
+[data-size='small'][data-signs] {
+  width: 408px;
+}
+[data-signs] .stop-beside {
+  position: absolute;
+  z-index: 4;
+  left: 53px;
+  top: 4px;
+  min-height: 27px;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: var(--key);
+  color: #fff;
+  font: 600 14px var(--says);
 }
 [data-size='small'] .watch {
   max-width: 400px;

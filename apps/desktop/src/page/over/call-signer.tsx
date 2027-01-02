@@ -26,13 +26,12 @@ function roomFor(wide: number, { left, right }: { left: number; right: number })
 const LEAVES_AFTER_MS = 10_000
 /** "Sign it shorter" says several sentences at once. The words above the newest one stay few. */
 const MOST_ABOVE = 1
-/** `beside`: how much is free next to the app's own window. `isRead`: nobody signs it, so there are only the words. */
+/** `beside`: how much is free next to the app's own window. */
 export function CallSigner({
   talkNow: now,
   beside: freeOf,
   close,
   isPlayed = false,
-  isRead = false,
   isHidden,
   stands,
 }: {
@@ -40,7 +39,6 @@ export function CallSigner({
   beside: () => Promise<{ left: number; right: number } | null>
   close: () => void
   /** A video, so one voice alone needs no name. */ isPlayed?: boolean
-  isRead?: boolean
   /** Kakite signs something of its own. There's room for one. */ isHidden: boolean
   stands: (is: boolean) => void
 }) {
@@ -88,10 +86,8 @@ export function CallSigner({
   if (!isHere || !beside) return null
   return (
     <Stand
-      isInCall
       beside={beside === 'nowhere' ? undefined : beside}
       signer={signer}
-      isComing={!isRead && its?.phase !== 'words'}
       isThere={isThere}
       close={close}
       says={

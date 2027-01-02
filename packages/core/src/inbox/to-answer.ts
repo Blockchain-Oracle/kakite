@@ -23,4 +23,4 @@ export function toAnswer(thread: Thread): ToAnswer {
   }
 }
 /** Somebody waits for words of theirs. An invitation has its own Yes and No, and under their own letter there's nothing to answer. */
-export const canAnswer = (thread: Thread) => !thread.invites && isFromSomebody(thread)
+export const canAnswer = (thread: Thread) => !thread.invites && !thread.isNotice && isFromSomebody(thread)

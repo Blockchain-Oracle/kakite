@@ -6,6 +6,7 @@ import {
   isRead,
   LIMIT,
   MACHINES,
+  MARKED,
   sites,
   TYPING,
   type Hint,
@@ -16,7 +17,7 @@ import { typedTexts, type Typed } from '@kakite/core/now/typed'
 import type { MacOffer } from '../../contract.ts'
 import { kept } from '../kept.ts'
 import { keyNow } from '../key.ts'
-import { glance, offerPlace, stopGlance, watchFront, watchTyping } from '../mac.ts'
+import { glance, markedPlace, offerPlace, stopGlance, watchFront, watchMarking, watchTyping } from '../mac.ts'
 import { never } from '../never.ts'
 
 /** Reading what they open is a yes of its own. */
@@ -70,6 +71,7 @@ type Effects = {
   /** The line under what it's about, for as long as it's asked. */ under: (
     spots?: readonly Spot[],
     list?: number,
+    reads?: readonly Spot[],
   ) => void
   begin: (offered: Offered, pid: number, valid: () => boolean) => Promise<boolean>
 }
@@ -85,7 +87,9 @@ export function newOffers({ free, isAway, tell, under, begin }: Effects) {
     taking = false,
     /** Their camera came on, and it waits under their picture for a yes. */ keeps = false,
     readAt = 0
-  let place: Place | undefined, timer: ReturnType<typeof setTimeout> | undefined
+  let place: Place | undefined,
+    timer: ReturnType<typeof setTimeout> | undefined,
+    marking: ReturnType<typeof setTimeout> | undefined
   /** As long as it's in front, also when the offer has gone. */
   let front: Offered | undefined
   const texts = typedTexts(),
@@ -118,6 +122,7 @@ export function newOffers({ free, isAway, tell, under, begin }: Effects) {
           mayLook && kinds.some((kind) => isRead(kind) && mayRead(kind)),
         )
         await watchTyping(mayLook && kinds.includes('typing') ? TYPING.pauseMs / 1000 : null)
+        await watchMarking(mayLook && kinds.includes('marked'))
       })
       .catch(() => {
         kinds = []
@@ -151,6 +156,17 @@ export function newOffers({ free, isAway, tell, under, begin }: Effects) {
     const here = await check(0, true)
     if (here && isRight(here.pid) && id === version && isAway())
       await offer(id, { could: [{ kind: 'typing', where: writesIn(here) }], pid: here.pid, box })
+  }
+  async function marks(id: number) {
+    const pid = await markedPlace({
+      never: never(),
+      notIn: MACHINES,
+      least: MARKED.letters,
+      idle: MARKED.afterMs / 1000 - 0.05,
+    })
+    if (pid === null || !isRight(pid) || id !== version || place || !isAway()) return
+    clear()
+    await offer(version, { could: [{ kind: 'marked' }], pid })
   }
   const unless = (id: number, looks: Promise<unknown>) =>
     void looks.catch(() => {
@@ -192,7 +208,7 @@ export function newOffers({ free, isAway, tell, under, begin }: Effects) {
     },
     /** Kakite is there now, so what was offered goes. A question with yes and no waits under their picture: nobody has answered it by pressing the key. */
     makesRoom() {
-      if (shown && !isToSign(shown.kind)) keeps = true
+      if (shown && isRead(shown.kind)) keeps = true
       if (keeps) clearTimeout(timer)
       else clear()
       return keeps
@@ -207,7 +223,7 @@ export function newOffers({ free, isAway, tell, under, begin }: Effects) {
       const found = place.read?.found.find(({ offered }) => offered === next)
       if (found) {
         had.add(sameAs(found))
-        under(found.spots, place.read!.list)
+        under(found.spots, place.read!.list, found.reads)
       } else if (before) under()
     },
     changed() {
@@ -217,6 +233,14 @@ export function newOffers({ free, isAway, tell, under, begin }: Effects) {
       const id = version,
         rests = reads() ? readAt + READS_AGAIN_MS - Date.now() : 0
       timer = setTimeout(() => unless(id, opened(id)), Math.max(LIMIT.settleMs, rests))
+    },
+    /** What's asked there already goes before a tip. */
+    marked() {
+      clearTimeout(marking)
+      if (!allowed('marked') || !isAway() || place) return
+      // Until something is found, whatever they've opened is still read in its own time.
+      const id = version
+      marking = setTimeout(() => unless(id, marks(id)), MARKED.afterMs)
     },
     /** The first key after a pause. They go on without it, whatever was offered or was about to be. */
     typing: clear,

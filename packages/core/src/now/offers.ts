@@ -1,7 +1,8 @@
 // What Kakite offers by itself, how often, and what became of the ones before. Whether now is a good moment for one is decided in `first.ts`.
 import { FIRST_APPS } from '../apps/app.ts'
 
-export const HINTS = ['app', 'typing', 'date', 'letter', 'form'] as const
+/** `marked`: they've marked words, and their key would sign them. It asks nothing, and goes by itself. */
+export const HINTS = ['app', 'typing', 'date', 'letter', 'form', 'marked'] as const
 export type Hint = (typeof HINTS)[number]
 export type Offer = { kind: Hint; app?: string }
 /** For these the window they've opened is read, on their own computer. So they need a yes of their own. */
@@ -9,6 +10,8 @@ export const isRead = (kind: Hint) => kind === 'date' || kind === 'letter' || ki
 export const LIMIT = { perDay: 3, ignored: 3, learned: 5, hintMs: 8_000, settleMs: 1_500, declineMs: 5_000 }
 /** So many words typed by hand, and then a pause. Only then is there something to say about signing. */
 export const TYPING = { words: 40, pauseMs: LIMIT.settleMs }
+/** So many letters marked, and then nothing for a moment. */
+export const MARKED = { letters: 12, afterMs: 450, staysMs: 4_200 }
 type Tally = { ignored: number; used: number; off: boolean }
 export type History = { day: string; shown: number; apps: string[]; muted: string[]; hints: Record<Hint, Tally> }
 const fresh = (): Tally => ({ ignored: 0, used: 0, off: false })
@@ -17,17 +20,20 @@ export const emptyHistory = (day: string): History => ({
   shown: 0,
   apps: [],
   muted: [],
-  hints: { app: fresh(), typing: fresh(), date: fresh(), letter: fresh(), form: fresh() },
+  hints: { app: fresh(), typing: fresh(), date: fresh(), letter: fresh(), form: fresh(), marked: fresh() },
 })
 export const newDay = (past: History, day: string): History => (past.day === day ? past : { ...past, day, shown: 0 })
 export function enabled(past: History, kind: Hint) {
   const count = past.hints[kind]
+  // Three times they've seen it. Or they've done it once, and know.
+  if (kind === 'marked') return count.ignored < LIMIT.ignored && !count.used
   return !count.off && count.ignored < LIMIT.ignored && (kind !== 'typing' || count.used < LIMIT.learned)
 }
 /** This one may come up today, as far as what they did with the others goes. */
 export function mayStill(past: History, { kind, app }: Offer) {
   if (kind === 'app' && (!app || past.apps.includes(app) || past.muted.includes(app))) return false
-  return past.shown < LIMIT.perDay && enabled(past, kind)
+  // A tip about what they're doing right now takes none of the day's three.
+  return (kind === 'marked' || past.shown < LIMIT.perDay) && enabled(past, kind)
 }
 /** `knows`: they've signed there by themselves, so nobody has to tell them. */
 export type Outcome = 'shown' | 'used' | 'never' | 'resume' | 'knows'
@@ -50,7 +56,7 @@ export function record(past: History, event: Offer, what: Outcome): History {
           : { ...count, ignored: count.ignored + 1 }
   return {
     ...past,
-    shown: past.shown + Number(what === 'shown'),
+    shown: past.shown + Number(what === 'shown' && kind !== 'marked'),
     apps:
       kind === 'app' && app && (what === 'shown' || what === 'used') && !past.apps.includes(app)
         ? [...past.apps, app]

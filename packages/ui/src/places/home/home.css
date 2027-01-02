@@ -156,7 +156,8 @@
     color: var(--quiet);
   }
   .kakite-desk .home-desk {
-    padding: 40px 14px calc(var(--phone-navigation) + var(--shape-height, 0px));
+    --desk-top: 40px;
+    padding: var(--desk-top) 14px calc(var(--phone-navigation) + var(--shape-height, 0px));
   }
   /* Your picture stands on the bar, in front of the papers. They still go down to it. */
   .home-desk .paper-tray {

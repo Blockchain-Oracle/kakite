@@ -53,7 +53,11 @@ private func place(of words: String, in parts: [Seen.Part]) -> CGRect? {
 
 /// Each of its lines by itself. One box round two of them would be round words that aren't meant.
 func lines(of words: String?, in piece: Seen) -> [CGRect] {
-  let all = piece.parts.map(\.words).joined() as NSString, wanted = words.map { all.range(of: $0) } ?? NSRange(location: 0, length: all.length)
+  let all = piece.parts.map(\.words).joined() as NSString
+  return lines(in: words.map { all.range(of: $0) } ?? NSRange(location: 0, length: all.length), of: piece)
+}
+func lines(in wanted: NSRange, of piece: Seen) -> [CGRect] {
+  let all = piece.parts.map(\.words).joined() as NSString
   guard wanted.location != NSNotFound else { return [] }
   var from = 0, found: [CGRect] = []
   for part in piece.parts {

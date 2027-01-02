@@ -27,7 +27,7 @@ import { device } from './device.ts'
 import type { Engine } from './engine.ts'
 import { newDoes, openPage, STILL_THERE_MS, type Orders, type SeveralNow } from './does.ts'
 import type { DayLooks, TimesLooks } from './days.ts'
-import type { HeapLooks, InboxLooks } from './inbox.ts'
+import type { HeapLooks, InboxLooks, LetterLooks } from './inbox.ts'
 import type { PapersLooks } from './papers.ts'
 import { zoneHere } from './told-here.ts'
 
@@ -53,6 +53,8 @@ export type Shows = {
   inbox: (its: InboxLooks, words: string) => void
   /** Many emails at once: how many, from whom, and if they go. */
   heap: (its: HeapLooks, words: string) => void
+  /** What one person or one company wrote. */
+  letter: (its: LetterLooks, words: string) => void
   /** What somebody attached. */
   papers: (its: PapersLooks, words: string) => void
   /** What's in their calendar. */

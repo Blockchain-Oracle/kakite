@@ -38,6 +38,20 @@ test('a yes to a date, a letter or a form is never one too many: nobody learns t
     assert.equal(mayStill(past, { kind }), true)
   }
 })
+test('the tip for what they’ve marked comes three times, or until they’ve done it once, and takes none of the day’s offers', () => {
+  const marked = { kind: 'marked' } as const
+  let past = first()
+  for (let i = 0; i < 3; ++i) {
+    assert.equal(mayStill(past, marked), true)
+    past = record(past, marked, 'shown')
+  }
+  assert.equal(past.shown, 0)
+  assert.equal(mayStill(newDay(past, 'two'), marked), false)
+  assert.equal(mayStill(record(first(), marked, 'used'), marked), false)
+  // Three offers today, and it still says how it goes.
+  const full = [typing, app('gmail'), app('slack')].reduce((all, one) => record(all, one, 'shown'), first())
+  assert.equal(mayStill(full, marked), true)
+})
 test('what they type is counted, and what they take out again is not', () => {
   const draft = freshTyping()
   assert.equal(draft.add(3), 3)

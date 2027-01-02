@@ -74,14 +74,7 @@ function Rows({ cards }: { cards: MyCard[] }) {
             {doesWhat}
             {picked.length > 0 && ` ${picked.length}`}
           </Button>
-          {picked.length > 0 && (
-            <SignIt
-              words={picked.map(asCard).join('\n')}
-              isOnPage
-              byRequest
-              mine={{ id: picked.map(({ id, print }) => `${id} ${print}`).join(), isFixed: true }}
-            />
-          )}
+          {picked.length > 0 && <SignIt words={picked.map(asCard).join('\n')} isOnPage byRequest isMine />}
           <Button
             look="round"
             aria-label="Throw all of them away"

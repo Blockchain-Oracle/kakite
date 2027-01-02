@@ -12,11 +12,21 @@
   transform-origin: 0 50%;
 }
 .held[data-how='held'] .wash,
+.held[data-how='signs'] .wash,
 .held[data-how='new'] .wash {
   animation: marks var(--for) var(--at) linear backwards;
 }
 .held[data-how='new'] .wash {
   fill-opacity: 0.5;
+}
+/* Somebody signs them: all of it pale, and the sentence they're at on top of that. */
+.held[data-how='signs'] .wash {
+  fill-opacity: 0.2;
+}
+.held[data-how='signs'] .strong {
+  /* Their words have to stay easy to read through both of them. */
+  fill-opacity: 0.3;
+  animation: seen 0.32s ease backwards;
 }
 /* For as long as there is a line, it can be taken back. It goes from the first word to the last. */
 .held[data-how='leaves'] .wash {

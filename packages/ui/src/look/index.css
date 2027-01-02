@@ -31,6 +31,8 @@
 @import '../moments/signing.css';
 @import '../moments/lid.css';
 @import '../moments/signer.css';
+@import '../moments/stand.css';
+@import '../places/cast.css';
 @import './talk.css';
 @import './talk/stage.css';
 @import './talk/table.css';
@@ -78,6 +80,7 @@
 @import '../moments/papers.css';
 @import '../moments/put-in.css';
 @import '../places/home/answer.css';
+@import '../places/home/signed.css';
 @import '../moments/inbox.css';
 @import '../moments/waits-for-you.css';
 @import '../moments/free-days.css';

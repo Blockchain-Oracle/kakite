@@ -84,6 +84,7 @@ export type Glass = {
         how: HeldHow
         lines: Box[]
         /** With `yours`: which number each has. */ numbers?: number[]
+        /** With `signs`: the sentence they're at. */ strong?: Box[]
       } & Partial<Leaving>)
     | undefined
   /** They draw round something themselves. */ isPen: boolean
@@ -266,6 +267,8 @@ export type Asked = {
   wipe: () => void
   /** Marks the words they selected, where they stand. With nothing the marks go. `part`: only these of them. */
   mark: (how: HeldHow | null, part?: string) => boolean
+  /** Somebody signs words of another app to them, and they're marked there. `part`: the sentence they're at. Gives back where all of it stands on this screen, and if that sentence could be found. */
+  signs: (what: 'selected' | 'letter' | null, part?: string) => { box: Box; isMarked: boolean } | null
   /** They want to draw round something, or don't any more. */
   pen: (on: boolean) => void
   /** They did, here on the glass. */

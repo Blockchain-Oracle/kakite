@@ -1,14 +1,13 @@
 import { isWorking } from '@kakite/core/kept/job'
 import { Hand, ArrowUp, FileImage, PictureInPicture2, Plus } from 'lucide-react'
-import { use, useEffect, useRef, useState } from 'react'
-import { device } from '../../engine/device.ts'
+import { useEffect, useRef, useState } from 'react'
 import { useDesk, useDeskDraft } from '../../frame/desk.tsx'
 import { canGiveWindow, PictureFile } from '../../frame/seen.tsx'
 import { useInFront, useShape } from '../../frame/shape-context.ts'
 import { usePicture } from '../../frame/showing.tsx'
 import { useKeySays } from '../../use/key-says.ts'
 import { useThings } from '../../use/things.ts'
-import { SignsContext } from '../../use/signer.ts'
+import { useSignerRoom } from '../../use/signer-places.ts'
 import { SignLabel, useContinueSigning } from './continue-signing.tsx'
 
 export function Sheet() {
@@ -69,6 +68,8 @@ export function Sheet() {
     key = useKeySays()
   const attach = canShare ? 'Add a file or a tab' : 'Add a picture'
   const prompt = onPaper ? (onPaper.hint ?? 'Sign or type more') : 'Sign or type anything'
+  // While somebody signs it to them, Stop stands in this place.
+  const signer = useSignerRoom()
   const sign = online && (
     <button
       ref={writing.button}
@@ -87,6 +88,7 @@ export function Sheet() {
   )
   return (
     <section className="writing-sheet" aria-label="Ask Kakite">
+      <div ref={signer.stage} className="signer-stage" />
       <div ref={paper.answer} className="paper-answer" role="status" />
       <form
         className="sheet-compose"
@@ -96,6 +98,7 @@ export function Sheet() {
         }}
       >
         {onPaper && <div ref={paper.starts} className="sheet-starts" />}
+        {onPaper && <span ref={signer.acts} className="signer-acts" />}
         {onPaper && sign}
         <textarea
           className="sheet-input"
@@ -118,6 +121,7 @@ export function Sheet() {
           }}
         />
         <div className="sheet-actions">
+          {!onPaper && <span ref={signer.acts} className="signer-acts" />}
           {!onPaper && sign}
           {!onPaper && (
             <div ref={picker} className="pick-source">
@@ -168,54 +172,6 @@ export function Sheet() {
         </div>
       </form>
       {onPaper && <div ref={paper.rows} className="sheet-rows" />}
-    </section>
-  )
-}
-
-const firstLetter = 'From 1 April, your rent will be 1,250 a month. Until then it stays 1,180.'
-export function Starters() {
-  const { keep } = useShape()
-  const { signTo } = use(SignsContext)
-  const { clear } = useDesk()
-  const mac = Boolean(device().over)
-  const [dark, setDark] = useState(false)
-  useEffect(() => {
-    const media = matchMedia('(prefers-color-scheme:dark)')
-    const update = () =>
-      setDark(
-        document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : media.matches,
-      )
-    const observer = new MutationObserver(update)
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-    media.addEventListener('change', update)
-    update()
-    return () => {
-      observer.disconnect()
-      media.removeEventListener('change', update)
-    }
-  }, [])
-  const items = [
-    { kind: 'egg', words: 'What can I cook with eggs and rice?' },
-    mac
-      ? { kind: dark ? 'sun' : 'moon', words: dark ? 'Make my Mac light.' : 'Make my Mac dark.' }
-      : { kind: 'bubble', words: 'How do I say no to a friend?' },
-    { kind: 'letter', words: 'Sign this letter to me.' },
-  ]
-  const tryIt = (kind: string, words: string) => {
-    clear()
-    if (kind === 'letter') {
-      // The picture is an example. This never shares a private draft.
-      void signTo(firstLetter, { whole: true, isPressed: true })
-    } else void keep(words, { typed: true, example: true })
-  }
-  return (
-    <section className="starters" aria-label="Try one">
-      {items.map(({ kind, words }) => (
-        <button key={kind} className="starter" data-kind={kind} onClick={() => tryIt(kind, words)}>
-          <span>{words}</span>
-          <img src={'/desk/' + kind + '.svg'} alt="" />
-        </button>
-      ))}
     </section>
   )
 }

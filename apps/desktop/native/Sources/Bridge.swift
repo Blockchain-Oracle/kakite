@@ -148,6 +148,13 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
     let pause = try asked(Double?.self)
     onMain { Typing.shared.watch(pause) }
     return try encoder.encode(true)
+  case "watchMarking":
+    let isOn = try asked(Bool.self)
+    onMain { Marking.shared.watch(isOn) }
+    return try encoder.encode(true)
+  case "markedPlace":
+    let query = try asked(MarkedQuery.self)
+    return try encoder.encode(line.sync { markedPlace(query) })
   case "offerPlace":
     let query = try asked(OfferQuery.self)
     return try encoder.encode(line.sync { offerPlace(query) })
@@ -186,6 +193,8 @@ enum News: Encodable {
   case typing
   /// And this much it was, in this box. Never what.
   case typed(box: Int, length: Int?, letters: Int, words: Int, signs: Int, gone: Int, isPause: Bool)
+  /// They let go of the mouse, and may have marked something with it.
+  case marked
   /// Another app began to hear or to play something, or stopped.
   case sounds(apps: [SoundApp])
   case mirroring(on: Bool)

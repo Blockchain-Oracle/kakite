@@ -19,7 +19,9 @@ import { madeNow } from '@kakite/core/kept/made'
 import { useSaysWhoThatWas, useTellsLine } from '@kakite/ui/moments/remembered'
 import { Signing } from '@kakite/ui/moments/signing'
 import { useAudience } from '@kakite/ui/look/audience'
+import { SignedLink } from '@kakite/ui/moments/signed-link'
 import { TheSigner } from '@kakite/ui/moments/signer'
+import { hangsInShape, SignerSays } from '@kakite/ui/moments/signer-says'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
 import { Opened } from '@kakite/ui/places/home/home'
 import { ShapeContext } from '@kakite/ui/shape'
@@ -28,7 +30,9 @@ import { useBeside } from '@kakite/ui/use/beside'
 import { useIsUp } from '@kakite/ui/use/due'
 import { NoteContext, type Said } from '@kakite/ui/use/note'
 import { useKeepPhone } from '@kakite/ui/use/phone-camera'
-import { SignsContext } from '@kakite/ui/use/signer'
+import { SignsContext, useIsSigned } from '@kakite/ui/use/signer'
+import { SignerPlacesContext, useSignerPlaces } from '@kakite/ui/use/signer-places'
+import { useTheSigner } from '@kakite/ui/use/the-signer'
 import { useEngine } from '@kakite/ui/use/provider'
 import { useThings } from '@kakite/ui/use/things'
 import { useViewed } from '@kakite/ui/use/viewed'
@@ -59,6 +63,7 @@ import { useOver } from './use-over.ts'
 /** "Sent, 17:49" can be read in that time. */
 const SENT_MS = 3_200
 const beside = (is: boolean) => void mac.ask('beside', is)
+const marksThere = (what: 'selected' | 'letter' | null, part?: string) => mac.ask('signs', what, part)
 
 export function Over() {
   const tellsRef = useRef<(said: Said) => void>(undefined)
@@ -105,7 +110,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     open,
     signs,
     means,
-    sendMine,
+    endsSigning,
     stay,
     setEditingLink,
     reviewLink,
@@ -163,11 +168,14 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       show: toFront.showJob,
     })
   const { quiet } = useAudience(),
-    still = useHeld(now, about)
+    still = useHeld(now, about),
+    theirs = useTheSigner(signs, marksThere),
+    places = useSignerPlaces()
   const usual = onGlass === 'pen' ? 'Draw round it' : undefined
   const drawn = onGlass === 'drawing' ? clearGlass : undefined
-  // Under an answer about it, or the answers to it, it's clear already.
-  const isClear = about && (last?.is === 'answer' ? last.of : hanging?.about) === about.words
+  // Under an answer about it, or the answers to it, it's clear already. And so it is when they've just seen it signed.
+  const isClear =
+    about && [last?.is === 'answer' ? last.of : hanging?.about, signs.shown?.of].some((of) => of === about.words)
   const what =
     onGlass === 'round' ? (
       <About drop={clearGlass}>About what you drew round</About>
@@ -208,7 +216,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const offer = useOffer(Boolean(camera), (offered) => {
     if (offered.kind === 'letter') {
       if (camera) stay()
-      void signs.signTo(offered.words, { isPressed: true })
+      void signs.signTo(offered.words, { isPressed: true, lies: 'letter' })
     }
     if (offered.kind === 'form') void take(FILL_IT_IN, { typed: true, isOffered: true })
     if (offered.kind === 'date') {
@@ -246,7 +254,12 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   /** By itself, so the camera and what they've marked meanwhile stay. */
   const leave = () =>
     itsCard && hasGone && hasDoneMore ? hang(<DidBesides key={itsCard.id} card={itsCard.id} done={next} />) : next()
-  const signer = <TheSigner signs={signs} send={sendMine} change={stay} review={reviewLink} keyboard={setEditingLink} />
+  const hasCamera = Boolean(desk) && !call.now?.talk,
+    /** While they sign, what it's about has stepped aside, and “Stop” with it. */ row = useIsSigned()
+      ? undefined
+      : places.acts,
+    link = signs.shown?.link && <SignedLink signs={signs} review={reviewLink} keyboard={setEditingLink} />,
+    signerHangs = Boolean(link) || hangsInShape(theirs, Boolean(row))
   return (
     <WindowProvider path="/home" go={go} isNotch>
       <ShapeContext
@@ -262,128 +275,136 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
         }}
       >
         <SignsContext value={{ ...signs, means }}>
-          <EnterContext value={() => open('/you/account')}>
-            <Lid
-              top={top}
-              setTop={setTop}
-              isAway={isAway && !isAsked && !sharing}
-              isBeside={isAsked && Boolean(desk) && !call.now?.talk}
-              camera={camera}
-              stay={stayOpen}
-              close={closeCamera}
-              behind={
-                itsCard &&
-                !quiet &&
-                !sharing &&
-                !isAsked &&
-                !isInKakite && <LiesBehind key={itsCard.id} card={itsCard.id} open={go} />
-              }
-            >
-              {sharing ? (
-                signer
-              ) : (
-                <>
-                  {desk && !call.now?.talk && (
-                    <div className="mac-camera" onPointerEnter={() => point(true)} onPointerLeave={() => point(false)}>
-                      <Phone />
-                      <Signing
-                        desk={desk}
-                        says={
-                          isAsked
-                            ? undefined
-                            : (usual ??
-                              hint?.says ??
-                              (quiet ? undefined : exampleOf(camera?.offered)) ??
-                              (under?.is === 'says' ? under.asks : undefined))
+          <SignerPlacesContext value={places.sets}>
+            <EnterContext value={() => open('/you/account')}>
+              <Lid
+                top={top}
+                setTop={setTop}
+                isAway={isAway && !isAsked && !signerHangs}
+                isBeside={isAsked && hasCamera}
+                camera={camera}
+                stay={stayOpen}
+                close={closeCamera}
+                behind={
+                  itsCard &&
+                  !quiet &&
+                  !sharing &&
+                  !isAsked &&
+                  !isInKakite && <LiesBehind key={itsCard.id} card={itsCard.id} open={go} />
+                }
+              >
+                {sharing ? (
+                  link
+                ) : (
+                  <>
+                    {desk && hasCamera && (
+                      <div
+                        className="mac-camera"
+                        onPointerEnter={() => point(true)}
+                        onPointerLeave={() => point(false)}
+                      >
+                        <Phone />
+                        <Signing
+                          desk={desk}
+                          says={
+                            isAsked
+                              ? undefined
+                              : (usual ??
+                                hint?.says ??
+                                (quiet ? undefined : exampleOf(camera?.offered)) ??
+                                (under?.is === 'says' ? under.asks : undefined))
+                          }
+                          got={(words, signed) => void take(words, { signed })}
+                          close={closeCamera}
+                          type={() => type(under)}
+                        />
+                      </div>
+                    )}
+                    {desk && !isAsked && !isInKakite && !itsCard && !quiet && (
+                      <WhoWaits not={[hanging?.of, hanging && viewed, lying?.id, ...parts]} open={go} />
+                    )}
+                    {offer}
+                    <TimeIsUp />
+                    <CameAgain isBusy={!isFree} close={next} />
+                    <SomebodyWrote isBusy={!isFree} close={next} />
+                    <NobodyAnswered isBusy={!isFree} close={next} />
+                    <EverybodyAnswered isBusy={!isFree} close={next} />
+                    <FormWaits isBusy={!isFree} close={next} />
+                    <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
+                    {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}
+                    {controls && <PutIn does={controls} point={point} />}
+                    {hanging && (
+                      <Hung
+                        what={
+                          <>
+                            {hanging.what}
+                            {hanging.more}
+                          </>
                         }
-                        got={(words, signed) => void take(words, { signed })}
-                        close={closeCamera}
-                        type={() => type(under)}
+                        job={job}
+                        away={leave}
+                        isHeld={now.is === 'typing'}
+                        hasGone={hasGone && !hanging.more}
                       />
-                    </div>
-                  )}
-                  {desk && !isAsked && !isInKakite && !itsCard && !quiet && (
-                    <WhoWaits not={[hanging?.of, hanging && viewed, lying?.id, ...parts]} open={go} />
-                  )}
-                  {offer}
-                  <TimeIsUp />
-                  <CameAgain isBusy={!isFree} close={next} />
-                  <SomebodyWrote isBusy={!isFree} close={next} />
-                  <NobodyAnswered isBusy={!isFree} close={next} />
-                  <EverybodyAnswered isBusy={!isFree} close={next} />
-                  <FormWaits isBusy={!isFree} close={next} />
-                  <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
-                  {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}
-                  {controls && <PutIn does={controls} point={point} />}
-                  {hanging && (
-                    <Hung
-                      what={
-                        <>
-                          {hanging.what}
-                          {hanging.more}
-                        </>
-                      }
-                      job={job}
-                      away={leave}
-                      isHeld={now.is === 'typing'}
-                      hasGone={hasGone && !hanging.more}
-                    />
-                  )}
-                  {now.is === 'signing' && what}
-                  {now.is === 'answer' && <Answered {...now} wipe={drawn} leaves={() => away(true)} />}
-                  {now.is === 'versions' && <Versions key={now.all.length} {...now} gone={now.next} />}
-                  {now.is === 'writing' && (
-                    <YourWords words={quiet ? 'Writing' : now.words} isRead>
-                      {now.looksAt ? `Looking at ${now.looksAt}` : still}
-                    </YourWords>
-                  )}
-                  {now.is === 'line' && <ALine key={now.says} {...now} gone={now.next} />}
-                  {now.is === 'waits' && (
-                    <Waits
-                      key={quiet ? now.words : undefined}
-                      {...now}
-                      isOnCamera={Boolean(desk)}
-                      put={putWaiting}
-                      toOpen={toOpen}
-                      away={away}
-                    />
-                  )}
-                  {now.is === 'letMe' && <LetMe {...now.asks} isToSee={Boolean(now.goOn)} away={() => away()} />}
-                  {now.is === 'typing' && (
-                    <>
-                      {now.under && now.under.is !== 'says' && <Under {...now.under} wipe={drawn} />}
-                      <Type begins={toFront.holdOn} take={(words) => void take(words, { typed: true })} />
-                      {what}
-                    </>
-                  )}
-                </>
-              )}
-            </Lid>
-            <Ear
-              jobs={goesOn}
-              isNarrow={!isFree || isAsked}
-              shows={beside}
-              front={parts}
-              round={(one) => hang(<TheyAnswered key={one.id} round={one} close={next} />)}
-              look={toFront.showJob}
-              list={() => hang(<AlsoOn look={toFront.showJob} also={goesOn.map(({ id }) => id)} done={next} />)}
-            />
-            <Hears isSeen={isInCall} isLoud={isInCall || Boolean(play.now)} />
-            {call.now?.talk && (
-              <CallSigner
-                key={call.now.call.id}
-                talkNow={call.talkNow}
-                beside={() => mac.ask('besideCall')}
-                close={() => call.stop('stopped')}
-                isHidden={isSigned}
-                stands={setCallStands}
+                    )}
+                    {now.is === 'signing' && what}
+                    {now.is === 'answer' && <Answered {...now} wipe={drawn} leaves={() => away(true)} />}
+                    {now.is === 'versions' && <Versions key={now.all.length} {...now} gone={now.next} />}
+                    {now.is === 'writing' && (
+                      <YourWords words={quiet ? 'Writing' : now.words} isRead>
+                        {now.looksAt ? `Looking at ${now.looksAt}` : still}
+                      </YourWords>
+                    )}
+                    {now.is === 'line' && <ALine key={now.says} {...now} gone={now.next} />}
+                    {now.is === 'waits' && (
+                      <Waits
+                        key={quiet ? now.words : undefined}
+                        {...now}
+                        isOnCamera={Boolean(desk)}
+                        put={putWaiting}
+                        toOpen={toOpen}
+                        away={away}
+                      />
+                    )}
+                    {link && <div className="reply hangs">{link}</div>}
+                    <SignerSays its={theirs} press={signs.press} close={endsSigning} row={row} hasStop={hasCamera} />
+                    {now.is === 'letMe' && <LetMe {...now.asks} isToSee={Boolean(now.goOn)} away={() => away()} />}
+                    {now.is === 'typing' && (
+                      <>
+                        {now.under && now.under.is !== 'says' && <Under {...now.under} wipe={drawn} />}
+                        <Type begins={toFront.holdOn} take={(words) => void take(words, { typed: true })} />
+                        {what}
+                      </>
+                    )}
+                  </>
+                )}
+              </Lid>
+              <Ear
+                jobs={goesOn}
+                isNarrow={!isFree || isAsked}
+                shows={beside}
+                front={parts}
+                round={(one) => hang(<TheyAnswered key={one.id} round={one} close={next} />)}
+                look={toFront.showJob}
+                list={() => hang(<AlsoOn look={toFront.showJob} also={goesOn.map(({ id }) => id)} done={next} />)}
               />
-            )}
-            {play.now && !isInCall && (!quiet || play.now.requested) && (
-              <PlaySigner key={play.now.app.id} play={play} isHidden={isSigned} stands={setCallStands} />
-            )}
-            {!sharing && signer}
-          </EnterContext>
+              <Hears isSeen={isInCall} isLoud={isInCall || Boolean(play.now)} />
+              {call.now?.talk && (
+                <CallSigner
+                  key={call.now.call.id}
+                  talkNow={call.talkNow}
+                  beside={() => mac.ask('besideCall')}
+                  close={() => call.stop('stopped')}
+                  isHidden={isSigned}
+                  stands={setCallStands}
+                />
+              )}
+              {play.now && !isInCall && (!quiet || play.now.requested) && (
+                <PlaySigner key={play.now.app.id} play={play} isHidden={isSigned} stands={setCallStands} />
+              )}
+              {!sharing && <TheSigner its={theirs} close={signs.close} />}
+            </EnterContext>
+          </SignerPlacesContext>
         </SignsContext>
       </ShapeContext>
     </WindowProvider>
@@ -404,7 +425,6 @@ function PlaySigner({
       <CallSigner
         isPlayed
         talkNow={talkNow}
-        isRead={now.isRead}
         beside={() => mac.ask('besidePlay', now.app.id)}
         close={notThis}
         {...how}

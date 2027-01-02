@@ -125,12 +125,7 @@ export function CardRound({ cards }: { cards: MyCard[] }) {
           >
             {several.doesWhat} {waits.length}
           </Button>
-          <SignIt
-            words={asCard({ ...first, to: cards.flatMap(({ to }) => to) })}
-            isOnPage
-            byRequest
-            mine={{ id: waits.map(({ id, print }) => `${id} ${print}`).join(), isFixed: true }}
-          />
+          <SignIt words={asCard({ ...first, to: cards.flatMap(({ to }) => to) })} isOnPage byRequest isMine />
           <Button
             look="round"
             aria-label="Throw it away"

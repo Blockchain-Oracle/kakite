@@ -13,6 +13,7 @@ import {
 } from 'react'
 import { NO_SLOTS, SlotsContext } from '@kakite/ui/use/slots'
 import { useStore } from '@kakite/ui/use/store'
+import { useIsSigned } from '@kakite/ui/use/signer'
 import type { Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { useEngine } from '@kakite/ui/use/provider'
@@ -64,7 +65,9 @@ export function Lid({
   useTouch((pointed) => engine.first.put({ pointed }))
   const lid = useRef<HTMLElement>(null)
   const { quiet } = useAudience()
-  const lesson = useStore(engine.lesson)
+  const lesson = useStore(engine.lesson),
+    /** Somebody signs to them, so what hung there steps aside and comes back afterwards. A question that comes up meanwhile doesn't. */
+    isSigned = Boolean(useIsSigned()) && !isBeside
   useEffect(() => {
     if (lesson !== 'learned') return
     const id = setTimeout(() => engine.lesson.set(undefined), pinnedMessageMs)
@@ -149,7 +152,12 @@ export function Lid({
       {/* What opens stands inside the shape, or a press on it would go to the app underneath. And outside of what's cut off at its edge. */}
       <WindowProvider>
         <div className="lid-clip">
-          <div className="lid-in" data-beside={isBeside ? '' : undefined} ref={inside}>
+          <div
+            className="lid-in"
+            data-beside={isBeside ? '' : undefined}
+            data-signed={isSigned || undefined}
+            ref={inside}
+          >
             <SlotsContext value={{ ...NO_SLOTS, rows }}>{children}</SlotsContext>
           </div>
         </div>
@@ -196,7 +204,9 @@ function useTouch(tells: (is: boolean) => void) {
     const look = () => {
       // While a list is open the whole window is ours: a press beside it closes it, as with the Mac's own menus.
       const isListed = document.querySelector('.lid .pop[data-open]') !== null,
-        now = isListed || Boolean(document.elementFromPoint(...at)?.closest('.lid, .ear, .lamp, .rings, .signer'))
+        now =
+          isListed ||
+          Boolean(document.elementFromPoint(...at)?.closest('.lid, .ear, .lamp, .rings, .signer, .who-signs'))
       if (now !== on) {
         on = now
         void mac.ask('touch', now)

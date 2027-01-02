@@ -6,8 +6,8 @@ import { z } from 'zod'
 import { lookInto } from '../apps/look-into.ts'
 import { filesOf, newFile } from '../files.ts'
 import { HERE_FOR_MS, takeOut } from '../taken-out.ts'
-import { AN_ADDRESS, linkTo, whoIn } from './gmail.ts'
-import { nameIn } from './heaps.ts'
+import { linkTo, whoIn } from './gmail.ts'
+import { fromIn } from './letters.ts'
 import { papersIn, Part } from './parts.ts'
 
 /** So many emails that say they have something with them. Of a shop it can be its logo every time. */
@@ -30,15 +30,10 @@ const Emails = z.object({
 })
 
 const KINDS: Record<PaperKind, string> = {
-    any: '',
-    pdf: 'filename:pdf',
-    picture: `{${['jpg', 'jpeg', 'png', 'heic', 'webp', 'gif'].map((kind) => `filename:${kind}`).join(' ')}}`,
-  },
-  fromIn = (of: Exclude<ToPapers['of'], { thread: string }>) => {
-    if ('name' in of) return nameIn(of.name)
-    const all = of.addresses.filter((one) => AN_ADDRESS.test(one))
-    return all.length ? `{${all.map((one) => `from:${one}`).join(' ')}}` : undefined
-  }
+  any: '',
+  pdf: 'filename:pdf',
+  picture: `{${['jpg', 'jpeg', 'png', 'heic', 'webp', 'gif'].map((kind) => `filename:${kind}`).join(' ')}}`,
+}
 
 /** What to ask Gmail for. Nothing, when nobody is left to look for. */
 export function asksFor({ kind, of }: Pick<ToPapers, 'kind' | 'of'>) {

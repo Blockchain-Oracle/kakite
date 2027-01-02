@@ -19,7 +19,7 @@ import { doHere, ITS_NAME } from './does.ts'
 import { factsNow } from './facts.ts'
 import { fileBecame, fileIsTheirs, fileNow, looksOfFile, openFile, printFile, shareFile, theirFile } from './files.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
-import { mark, scrolled } from './held.ts'
+import { mark, scrolled, signs } from './held.ts'
 import { keep, kept } from './kept.ts'
 import { alsoOpened, freeKeys, keepKey, keyNow, learn, setKey, type KeyName } from './key.ts'
 import { allHere, forgetHere } from './known-here.ts'
@@ -164,7 +164,7 @@ const answers: {
   stand(is, inCall) {
     its.isStanding = is
     its.holdsForSigner = is && !inCall
-    const top = stand(is)
+    const top = stand(is ? (inCall ? 'call' : 'mine') : undefined)
     setShown(isSeen())
     settle()
     return top
@@ -252,6 +252,11 @@ const answers: {
   },
   wipe: () => wipe(),
   mark,
+  async signs(what, part) {
+    const there = await signs(what, part),
+      { x, y } = itsDisplay().bounds
+    return there && { ...there, box: [there.box[0] - x, there.box[1] - y, there.box[2], there.box[3]] }
+  },
   async pen(on) {
     if (on) await pen(on, itsDisplay())
     else await wipeGlass()
@@ -379,6 +384,7 @@ export function listen() {
   hearMac(
     ({
       foreground,
+      marked,
       key,
       learned,
       also,
@@ -397,6 +403,7 @@ export function listen() {
       voice,
     }) => {
       if (foreground) offers.changed()
+      if (marked) offers.marked()
       if (typing) offers.typing()
       if (typed) offers.typed(typed)
       if (mirroring) {

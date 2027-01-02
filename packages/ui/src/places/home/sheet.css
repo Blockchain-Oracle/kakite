@@ -1,5 +1,6 @@
 /* The blank sheet, where you sign or type, and what you can add to it. */
 .writing-sheet {
+  position: relative;
   width: min(100%, 640px);
   min-height: clamp(230px, 37.5dvh, 264px);
   padding: clamp(22px, 4cqw, 34px) clamp(22px, 4cqw, 38px) 28px;

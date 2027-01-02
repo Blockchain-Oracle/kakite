@@ -16,7 +16,11 @@ export type Opened = {
   /** What they call it: the app, or the website. */ name: string
   /** The app's own name for itself. */ id?: string | undefined
 }
-export type Found = { offered: Extract<Offered, { kind: 'date' | 'letter' | 'form' }>; spots: Spot[] }
+export type Found = {
+  offered: Extract<Offered, { kind: 'date' | 'letter' | 'form' }>
+  spots: Spot[]
+  /** All of a letter, for when somebody signs it. */ reads?: Spot[]
+}
 
 const isACalendar = ({ id, name, title = '' }: Opened) =>
   (id !== undefined && CALENDARS.apps.includes(id)) ||
@@ -56,6 +60,7 @@ export function foundIn(opened: Opened, here: Here): Found[] {
               ...(opened.app && { app: opened.app }),
             },
             spots: text.spots,
+            reads: text.reads,
           },
         ]
       : []),

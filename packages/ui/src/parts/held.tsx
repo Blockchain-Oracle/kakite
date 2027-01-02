@@ -14,6 +14,7 @@ const TAKES_S: Record<HeldHow, number> = {
   asks: 0.5,
   leaves: LEAVES_AFTER_MS / 1_000,
   yours: 0.5,
+  signs: 1.4,
 }
 /** The thin line under words, and the one through them. With a dark edge, so they're seen on any page. */
 const UNDER = { line: 2.6, edge: 4.5 },
@@ -32,7 +33,7 @@ const along = ([x, y, w, h]: Box, isThrough: boolean, i: number) => {
   return `M${x} ${at + wobble(i * 3)}Q${x + w * 0.45} ${at + wobble(i * 3 + 1)} ${x + w} ${at + wobble(i * 3 + 2)}`
 }
 
-type Its = { how: HeldHow; lines: Box[]; numbers?: number[] | undefined } & Partial<Leaving>
+type Its = { how: HeldHow; lines: Box[]; numbers?: number[] | undefined; strong?: Box[] | undefined } & Partial<Leaving>
 
 export const Held = (its: Its) => (its.how === 'yours' ? <Yours {...its} /> : <Lines {...its} />)
 
@@ -59,7 +60,7 @@ function Yours({ lines, numbers = [] }: Its) {
   ))
 }
 
-function Lines({ how, lines, since, isStill }: Its) {
+function Lines({ how, lines, strong = [], since, isStill }: Its) {
   /** It can have begun a moment before anybody knew where the words are. */
   const [late] = useState(() => (since ? (Date.now() - since) / 1_000 : 0))
   const all = lines.reduce((sum, [, , w]) => sum + w, 0),
@@ -101,6 +102,9 @@ function Lines({ how, lines, since, isStill }: Its) {
           </g>
         )
       })}
+      {strong.map(([x, y, w, h]) => (
+        <rect key={`${x} ${y} ${w}`} className="wash strong" x={x} y={y} width={w} height={h} />
+      ))}
     </svg>
   )
 }

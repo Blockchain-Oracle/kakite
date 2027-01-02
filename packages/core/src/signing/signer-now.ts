@@ -30,3 +30,10 @@ export type SignerNow = {
   isLate: boolean
   fault?: Fault | undefined
 }
+
+/** Nobody has room for them right now. It's asked for again by itself, and nobody has to press. */
+export const comesByItself = (now: Pick<SignerNow, 'phase' | 'fault'> | undefined) =>
+  now?.phase === 'words' && now.fault?.code === 'places-taken'
+/** Somebody signs, or is on their way. */
+export const isAtIt = (now: Pick<SignerNow, 'phase' | 'fault'>) =>
+  now.phase === 'coming' || now.phase === 'signing' || comesByItself(now)

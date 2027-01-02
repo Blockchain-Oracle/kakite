@@ -2,6 +2,8 @@
 import { isCalendar } from '@kakite/core/day/event'
 import { withoutMails } from '@kakite/core/day/invite'
 import type { Heap, ToHeap } from '@kakite/core/inbox/heap'
+import type { ToLetters } from '@kakite/core/inbox/letters'
+import type { FromWhom } from '@kakite/core/inbox/papers'
 import type { Asks, Inbox, Thread, ToInbox } from '@kakite/core/inbox/thread'
 import { doneWith, isDone, overWith } from '@kakite/core/inbox/done'
 import { cannotLookIn } from '@kakite/core/inbox/says'
@@ -17,7 +19,7 @@ import { newLooks, WITHIN_MS, type Looks } from './looks.ts'
 export type InboxLooks = Looks<Thread> & {
   /** What they wanted to know. */ asks: Asks
   /** People write to each other there too, and nobody can look in it. */ cannot: readonly string[]
-  /** They opened it here, so it isn't new there any more. */ wasRead: (thread: Thread) => void
+  wasRead: (thread: Thread) => void
   /** They named whoever wrote it. `otherwise`: nothing of theirs is there, so somebody who thinks looks for it. */
   to?: { offers: boolean; otherwise: () => void }
   /** They've dealt with it some other way, so that person doesn't wait any more. It gives back what takes that back. */ done: (
@@ -25,12 +27,20 @@ export type InboxLooks = Looks<Thread> & {
   ) => () => void
 }
 
+/** What one person or one company wrote. */
+export type LetterLooks = Looks<Thread> & {
+  /** One for each time they ask. */ id: string
+  /** What they're called, in the middle of a sentence. */ by: string
+  /** They want it signed, and not only to see it. */ signs: boolean
+  /** Of several it's the last one they mean. */ newest: boolean
+  /** They have it in front of them, so it isn't new there any more. */ wasRead: (thread: Thread) => void
+}
 /** Which ones they want to see all at once: without a name it's the adverts. */
 export type HeapLooks = Looks<Heap> & { from: string | undefined }
 
 export function newInbox(engine: Engine) {
   const { lookIn, whoAsks } = newLooks<Thread>(engine),
-    asks = async (body: ToInbox) =>
+    asks = async (body: ToInbox | ToLetters) =>
       ask<Inbox>('/api/apps/inbox', { method: 'POST', as: await whoAsks(), body, within: WITHIN_MS })
   const heaps = newLooks<Heap>(engine),
     asksHeap = async (body: ToHeap) =>
@@ -54,8 +64,24 @@ export function newInbox(engine: Engine) {
       },
       (all) => all,
     )
+  /** They have it in front of them, so it isn't new there any more. */
+  const wasRead = (thread: Thread) =>
+    void asks({ do: 'read', at: thread.at, thread: thread.id, last: lastOf(thread).id }).catch(() => {})
   return {
     openAll,
+    from: (of: FromWhom, where: readonly string[], how: Pick<LetterLooks, 'by' | 'signs' | 'newest'>): LetterLooks => ({
+      ...lookIn(
+        where,
+        async (at) => {
+          const { threads, partial } = await asks({ do: 'letters', at, of })
+          return { found: threads, partial }
+        },
+        (all) => all.toSorted((a, b) => Date.parse(lastOf(b).at) - Date.parse(lastOf(a).at)),
+      ),
+      ...how,
+      id: crypto.randomUUID(),
+      wasRead,
+    }),
     /** How many of those lie there, and from whom. */
     heap: (from: string | undefined, where: readonly string[]): HeapLooks => ({
       ...heaps.lookIn(
@@ -66,9 +92,7 @@ export function newInbox(engine: Engine) {
       from,
     }),
     open: (at: string, thread: string) => openAll([{ at, thread }]),
-    /** They have it in front of them, so it isn't new there any more. */
-    wasRead: (thread: Thread) =>
-      void asks({ do: 'read', at: thread.at, thread: thread.id, last: lastOf(thread).id }).catch(() => {}),
+    wasRead,
     /** `whose`: only what that one person wrote. */
     look(what: Asks, where: readonly string[], whose?: WithWhom): InboxLooks {
       // What's new is new, also when somebody has dealt with it.
@@ -96,8 +120,7 @@ export function newInbox(engine: Engine) {
         ),
         asks: what,
         cannot: cannotLookIn(engine.say.here()),
-        wasRead: (thread) =>
-          void asks({ do: 'read', at: thread.at, thread: thread.id, last: lastOf(thread).id }).catch(() => {}),
+        wasRead,
         done(thread) {
           const mark = doneWith(thread),
             // Without internet it's only on this device, and that's enough.

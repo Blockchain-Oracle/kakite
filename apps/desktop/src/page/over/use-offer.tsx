@@ -1,8 +1,8 @@
 // What the Mac noticed by itself, one thing at a time. What fits comes from the Mac, and if it may come now is decided in core/now.
 import { isCalendar } from '@kakite/core/day/event'
-import { enabled, HINTS, type Hint } from '@kakite/core/now/offers'
+import { enabled, HINTS, isRead, type Hint } from '@kakite/core/now/offers'
 import { isToSign, pickOffered, type Offered } from '@kakite/core/now/offered'
-import { Offer, whatOf, type OfferIs } from '@kakite/ui/moments/offer'
+import { MarksTip, Offer, whatOf, type OfferIs } from '@kakite/ui/moments/offer'
 import { putsInto } from '@kakite/ui/use/calendar'
 import { useMe } from '@kakite/ui/use/me'
 import { useOfferHistory, useSaidYesToOffers } from '@kakite/ui/use/offers'
@@ -53,11 +53,13 @@ export function useOffer(isOnCamera: boolean, does: (offered: Offered) => void) 
     // They've said no to it, or how it goes on from there: that stays, whatever comes up in the app meanwhile.
     put((now) => (offer && offered ? { ...offer, offered, is: 'ask' } : now && now.is !== 'ask' ? now : undefined))
   })
-  const started = useEffectEvent(({ offered, knows }: Tells['start']) => {
+  const started = useEffectEvent(({ offered, knows, selected, peek }: Tells['start']) => {
     if (offered) offers.note(whatOf(offered), 'used')
     else if (knows) offers.note({ kind: 'app', app: knows }, 'knows')
+    // Whoever has done it once doesn't need the tip any more.
+    if (selected && !peek && enabled(offers.history(), 'marked')) offers.note({ kind: 'marked' }, 'used')
     // What they can only sign “yes” to waits under their picture for just that.
-    put((now) => (now?.is === 'ask' && !isToSign(now.offered.kind) ? now : undefined))
+    put((now) => (now?.is === 'ask' && isRead(now.offered.kind) ? now : undefined))
   })
   useEffect(() => {
     const stops = [
@@ -86,8 +88,11 @@ export function useOffer(isOnCamera: boolean, does: (offered: Offered) => void) 
       item && { id: `offer:${item.id}:${item.is}`, why: WHY[item.is], ...(asks && what && { offer: what }) },
     )
   // Nobody answered, or it wasn't a good moment. The last one they left alone says that it was the last.
-  if (item && (stands === 'gone' || (asks && !on)))
-    put(asks && wasSeen && on && !enabled(offers.history(), item.offered.kind) ? { ...item, is: 'rest' } : undefined)
+  if (item && (stands === 'gone' || (asks && !on))) {
+    const { kind: its } = item.offered,
+      isLast = asks && wasSeen && on && its !== 'marked' && !enabled(offers.history(), its)
+    put(isLast ? { ...item, is: 'rest' } : undefined)
+  }
   if (!item && wasSeen) setWasSeen(false)
   const isThere = stands === 'has',
     asked = isThere && asks ? item : undefined,
@@ -112,11 +117,14 @@ export function useOffer(isOnCamera: boolean, does: (offered: Offered) => void) 
     if (isUsed) note('used')
   }, [isUsed])
   if (!isThere || !item) return null
-  const gone = () => put(undefined)
+  const gone = () => put(undefined),
+    { offered: its } = item
+  if (its.kind === 'marked') return <MarksTip key={item.id} keys={item.keys} gone={gone} />
   return (
     <Offer
       key={`${item.id} ${item.is}`}
       {...item}
+      offered={its}
       isOnCamera={isOnCamera}
       accept={() => {
         if (!isToSign(item.offered.kind)) {

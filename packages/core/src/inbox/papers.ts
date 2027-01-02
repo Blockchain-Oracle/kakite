@@ -14,17 +14,18 @@ const MOST_ADDRESSES = 20,
   /** Gmail's own name for one is 400 letters long, and another one each time. */ MOST_ID = 2_000
 const at = z.uuid(),
   theirs = z.string().min(1).max(MOST_NAME)
+/** Whoever wrote it: somebody in their list, or whoever Gmail knows by that name. */
+export const FromWhom = z.union([
+  z.strictObject({ name: z.string().trim().min(1).max(80) }),
+  z.strictObject({ addresses: z.array(z.email()).min(1).max(MOST_ADDRESSES) }),
+])
+export type FromWhom = z.infer<typeof FromWhom>
 /** In one of their mailboxes: the newest email from them that has something with it. Or the one that lies open. */
 export const ToPapers = z.strictObject({
   do: z.literal('papers'),
   at,
   kind: z.enum(PAPER_KINDS),
-  of: z.union([
-    /** Nobody in their list, so it's whoever Gmail knows by that name. */
-    z.strictObject({ name: z.string().trim().min(1).max(80) }),
-    z.strictObject({ addresses: z.array(z.email()).min(1).max(MOST_ADDRESSES) }),
-    z.strictObject({ thread: theirs }),
-  ]),
+  of: z.union([FromWhom, z.strictObject({ thread: theirs })]),
 })
 export type ToPapers = z.infer<typeof ToPapers>
 /** One of them comes here, and is a file of theirs for a day. `asked`: what they said for it. */

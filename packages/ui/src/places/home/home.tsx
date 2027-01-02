@@ -27,9 +27,11 @@ import { useDueTray } from './due-tray.tsx'
 import { Ready, useReady } from './ready.tsx'
 import { RoundLeaf } from './round-leaf.tsx'
 import { useLyingRounds } from '../../use/rounds.ts'
+import { useSignerRoom } from '../../use/signer-places.ts'
 import { LetterSheet } from './letter-sheet.tsx'
 import { One } from '../library/library.tsx'
-import { Sheet, Starters } from './sheet.tsx'
+import { Sheet } from './sheet.tsx'
+import { Starters } from './starters.tsx'
 import { isOnIt, needs, Pile, WaitingTab, WaitsBeside, type Waiting } from './waiting.tsx'
 
 const TRAY = 3
@@ -119,7 +121,8 @@ export function Home() {
     go,
   } = useWhere()
   const { active, onPaper, paper } = useDesk(),
-    { value, letter } = useDeskDraft()
+    { value, letter } = useDeskDraft(),
+    { stage: signerStage } = useSignerRoom()
   const { data, items, occupied, count } = useWaits(),
     links = useShared()
   const { records, jobs, loading, fault, stale, retry, returning } = data
@@ -236,6 +239,7 @@ export function Home() {
             </>
           )}
           <div className="paper-face">
+            <div ref={signerStage} className="signer-stage" />
             <Front key={id + '/' + (only ?? '')} id={id} only={only !== undefined} item={stack[0]} />
           </div>
           {/* What Kakite says about it, or beside it: "I remembered", "Nothing went out". */}

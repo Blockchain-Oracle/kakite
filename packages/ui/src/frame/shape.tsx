@@ -10,6 +10,8 @@ import { device } from '../engine/device.ts'
 import type { Signed } from '../engine/signed.ts'
 import { isUsedUp } from '../engine/signing.ts'
 import { TheSigner } from '../moments/signer.tsx'
+import { hangsInShape, SignerSays } from '../moments/signer-says.tsx'
+import { SignedLink } from '../moments/signed-link.tsx'
 import { WavesTooEasily } from '../moments/trouble.tsx'
 import { useHints } from '../use/hints.ts'
 import { useCamera } from '../use/camera.ts'
@@ -21,10 +23,12 @@ import { lesson } from '../use/phrases.ts'
 import { usePlayed } from '../use/played.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useShapeHeight } from '../use/shape-height.ts'
-import { CHANGED, SignsContext, useMeant, useSigns, useWaitsForHands, type Meant } from '../use/signer.ts'
+import { SignsContext, useMeant, useSigns, useWaitsForHands, type Meant } from '../use/signer.ts'
+import { SignerPlacesContext, useSignerPlaces } from '../use/signer-places.ts'
 import { useSigningHere, useTakesFromNotch } from '../use/signing-here.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useStore } from '../use/store.ts'
+import { useTheSigner } from '../use/the-signer.ts'
 import { useThings } from '../use/things.ts'
 import { useViewed } from '../use/viewed.ts'
 import { useUnfinished } from '../use/unfinished.ts'
@@ -68,13 +72,16 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const occupied = Boolean(signing && (!continuous || (isAtNotch ? isBusyThere : capturing)))
   const here = `${path} ${useLeft()}`,
     [at, setAt] = useState({ here, path })
+  const leaves = () => {
+    setTyping(false)
+    setWords('')
+  }
   // DeskDraft remounts us on an account change. Between pages only the
   // camera can travel, never the previous question or destination.
   if (at.here !== here) {
     setAt({ here, path })
-    setTyping(false)
+    leaves()
     setAnswer(null)
-    setWords('')
     setWhat(continuous && deskPage(at.path) ? {} : undefined)
   }
 
@@ -85,8 +92,10 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     about = useAbout(here, shape),
     selected = given || talk ? undefined : about.now
   useCameraEdge(shape, Boolean(camera) && continuous)
-  const { front, inFront } = useFrontRef()
-  const signs = useSigns(),
+  const { front, inFront } = useFrontRef(),
+    signs = useSigns(),
+    theirs = useTheSigner(signs),
+    places = useSignerPlaces(),
     { means, meant } = useMeant(),
     tell = useNote()
   /** What stood here when they began to sign. It makes room for them, and "sign this to me" is still about it. */
@@ -199,13 +208,6 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       void keep(said, { signed })
       lately.current = undefined
     }
-  }
-
-  /** The same as signing "send", and only for what they've just seen signed. */
-  const send = (its: string, id: string | undefined) => {
-    const it = meant()
-    if (it?.words === its && it.how?.mine?.id === id) void keep('Send', { typed: true })
-    else tell({ words: CHANGED })
   }
 
   // What went wrong is signed instead of only written. Not while they're signing themselves.
@@ -380,7 +382,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const isInSight = Boolean(signing && camera),
     /** The line you type in. */ types = !isInSight && (Boolean(talk) || typing || Boolean(words) || isAbout),
     /** The camera is on for it, so that can be seen. */ waits = !isInSight && waves !== 'off',
-    isEmpty = !camera && !talk && !types && !waits && (!answer || onPaper)
+    signerHangs = hangsInShape(theirs, Boolean(places.acts)) || Boolean(signs.shown?.link && !signs.shown.link.address),
+    hasMore = camera && continuous && !occupied && ((answer && !onPaper) || given || selected || signerHangs),
+    isEmpty = !camera && !talk && !types && !waits && !signerHangs && (!answer || onPaper)
   return (
     <ShapeContext
       value={{
@@ -397,140 +401,135 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       }}
     >
       <ShowingContext value={showing}>
-        <SignsContext
-          value={{
-            ...signs,
-            means,
-            signTo: async (its, how) => {
-              if (!talk || !how?.byItself) await signs.signTo(its, how)
-            },
-            own: (its, lost) => !talk && signs.own(its, lost),
-          }}
-        >
-          <DeskTools
+        <SignerPlacesContext value={places.sets}>
+          <SignsContext
             value={{
-              continuingDraft: Boolean(signing?.continuesDraft),
-              isForKakite,
-              onPaper: onPaper ? { id: viewed, parts, hint: hint?.says } : undefined,
-              paper: paper.sets,
-              endPreview: !isWriting && (continuous ? !occupied : isOnlyCamera && !signing?.got) ? close : undefined,
-              start: sign,
-              type,
-              hold: holdOn,
-              clear: makeRoom,
-              active: Boolean(occupied || signs.shown || given || isWriting),
+              ...signs,
+              means,
+              signTo: async (its, how) => {
+                if (!talk || !how?.byItself) await signs.signTo(its, how)
+              },
+              own: (its, lost) => !talk && signs.own(its, lost),
             }}
           >
-            {children}
-          </DeskTools>
-          {given && <Shown key={given.picture} />}
-          {showing.isOver && <DropHere />}
-          <Beside
-            inSight={viewed ? [viewed, ...parts] : parts}
-            isListed={path === '/home' || path === '/'}
-            look={(job) => {
-              if (!continuous) setSigning(undefined)
-              showJob(job)
-            }}
-          />
-          <aside
-            ref={shape}
-            data-desk-camera={(camera && continuous) || undefined}
-            data-with-answer={
-              camera && continuous && !occupied && ((answer && !onPaper) || given || selected) ? '' : undefined
-            }
-            hidden={isEmpty}
-            data-only-waits={(waits && !types && (!answer || onPaper)) || undefined}
-            className={signing && camera ? 'shape signing' : talk ? 'shape talks' : 'shape'}
-            aria-label="Kakite"
-            style={height ? { height } : undefined}
-          >
-            <div className="shape-clip">
-              <div className="shape-in" ref={inside}>
-                {camera && (
-                  <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}>
-                    <Signing
-                      key={continuous ? 'desk' : 'once'}
-                      desk={continuous ? { pin, hands: () => front.current?.hands?.(), busy: setCapturing } : undefined}
-                      unused={setIsUnused}
-                      says={camera.says ?? hint?.says}
-                      isQuiet={camera.isQuiet ?? false}
-                      stays={camera.byHands ?? false}
-                      isAnswered={!camera.got}
-                      got={got}
-                      close={close}
+            <DeskTools
+              value={{
+                continuingDraft: Boolean(signing?.continuesDraft),
+                isForKakite,
+                onPaper: onPaper ? { id: viewed, parts, hint: hint?.says } : undefined,
+                paper: paper.sets,
+                endPreview: !isWriting && (continuous ? !occupied : isOnlyCamera && !signing?.got) ? close : undefined,
+                start: sign,
+                type,
+                hold: holdOn,
+                clear: makeRoom,
+                active: Boolean(occupied || signs.shown || given || isWriting),
+              }}
+            >
+              {children}
+            </DeskTools>
+            {given && <Shown key={given.picture} />}
+            {showing.isOver && <DropHere />}
+            <Beside
+              inSight={viewed ? [viewed, ...parts] : parts}
+              isListed={path === '/home' || path === '/'}
+              look={(job) => {
+                if (!continuous) setSigning(undefined)
+                showJob(job)
+              }}
+            />
+            <aside
+              ref={shape}
+              data-desk-camera={(camera && continuous) || undefined}
+              data-with-answer={hasMore ? '' : undefined}
+              hidden={isEmpty}
+              data-only-waits={(waits && !types && (!answer || onPaper)) || undefined}
+              className={signing && camera ? 'shape signing' : talk ? 'shape talks' : 'shape'}
+              aria-label="Kakite"
+              style={height ? { height } : undefined}
+            >
+              <div className="shape-clip">
+                <div className="shape-in" ref={inside}>
+                  {camera && (
+                    <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}>
+                      <Signing
+                        key={continuous ? 'desk' : 'once'}
+                        desk={
+                          continuous ? { pin, hands: () => front.current?.hands?.(), busy: setCapturing } : undefined
+                        }
+                        unused={setIsUnused}
+                        says={camera.says ?? hint?.says}
+                        isQuiet={camera.isQuiet ?? false}
+                        stays={camera.byHands ?? false}
+                        isAnswered={!camera.got}
+                        got={got}
+                        close={close}
+                        type={type}
+                        {...(camera.isQuiet && {
+                          began: () => {
+                            makeRoom()
+                            setSigning({ ...literal, byHands: true })
+                          },
+                        })}
+                      />
+                    </div>
+                  )}
+                  {talk && (
+                    <TalkCamera
+                      suspended={Boolean(camera)}
+                      talk={talk}
                       type={type}
-                      {...(camera.isQuiet && {
-                        began: () => {
-                          makeRoom()
-                          setSigning({ ...literal, byHands: true })
-                        },
-                      })}
+                      says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN}
                     />
+                  )}
+                  {types ? (
+                    <TypeHere
+                      says={says}
+                      words={words}
+                      change={(next) => {
+                        holdOn()
+                        setWords(next)
+                      }}
+                      send={(said) => {
+                        if (talk) talk.tell(said)
+                        else void keep(said, { typed: true })
+                        leaves()
+                      }}
+                      leave={leaves}
+                      field={line}
+                      hand={
+                        (talk || isAbout) && (
+                          <HandHere says={talk ? 'Sign to me, and not to them' : 'Sign'} press={sign} waves={lit} />
+                        )
+                      }
+                    />
+                  ) : (
+                    waits && (
+                      <p className="waits">
+                        <HandHere says="Sign" press={sign} waves={lit} />
+                        Wave to me
+                      </p>
+                    )
+                  )}
+                  {selected && !signing?.got && <AboutWords {...selected} drop={about.drop} />}
+                  {canAnswer && <WhatToSay press={() => void offer()} />}
+                  <div role="status" hidden={occupied}>
+                    {outlet && onPaper ? createPortal(stands, outlet) : stands}
                   </div>
-                )}
-                {talk && (
-                  <TalkCamera
-                    suspended={Boolean(camera)}
-                    talk={talk}
-                    type={type}
-                    says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN}
+                  <SignerSays its={theirs} press={signs.press} close={signs.close} row={places.acts} />
+                  <SignedLink
+                    signs={signs}
+                    review={(id) => {
+                      putJob(id)
+                      showJob(id)
+                    }}
                   />
-                )}
-                {types ? (
-                  <TypeHere
-                    says={says}
-                    words={words}
-                    change={(next) => {
-                      holdOn()
-                      setWords(next)
-                    }}
-                    send={(said) => {
-                      if (talk) talk.tell(said)
-                      else void keep(said, { typed: true })
-                      setTyping(false)
-                      setWords('')
-                    }}
-                    leave={() => {
-                      setTyping(false)
-                      setWords('')
-                    }}
-                    field={line}
-                    hand={
-                      (talk || isAbout) && (
-                        <HandHere says={talk ? 'Sign to me, and not to them' : 'Sign'} press={sign} waves={lit} />
-                      )
-                    }
-                  />
-                ) : (
-                  waits && (
-                    <p className="waits">
-                      <HandHere says="Sign" press={sign} waves={lit} />
-                      Wave to me
-                    </p>
-                  )
-                )}
-                {selected && !signing?.got && <AboutWords {...selected} drop={about.drop} />}
-                {canAnswer && <WhatToSay press={() => void offer()} />}
-                <div role="status" hidden={occupied}>
-                  {outlet && onPaper ? createPortal(stands, outlet) : stands}
                 </div>
               </div>
-            </div>
-          </aside>
-          <TheSigner
-            signs={signs}
-            send={send}
-            review={(id) => {
-              putJob(id)
-              showJob(id)
-            }}
-            change={() => {
-              makeRoom()
-              setSigning({ says: 'What should change?' })
-            }}
-          />
-        </SignsContext>
+            </aside>
+            <TheSigner its={theirs} close={signs.close} stage={places.stage} />
+          </SignsContext>
+        </SignerPlacesContext>
       </ShowingContext>
     </ShapeContext>
   )

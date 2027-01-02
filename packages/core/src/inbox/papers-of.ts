@@ -1,14 +1,16 @@
 // "What did Tola attach?" Which Tola: somebody in their own list first, by the addresses they write to. Nobody there is called that: then it's a name for Gmail to look for.
 import type { Person } from '../memory/keeping.ts'
 import { calledInside, isCalled, isKin } from '../memory/who.ts'
-import type { ToPapers } from './papers.ts'
+import type { FromWhom } from './papers.ts'
 import { Sender } from './sender.ts'
 
 /** `by`: what they're called, in the middle of a sentence. Without it, the name on the email is the one that counts. */
-export type Whose = { of: ToPapers['of']; by?: string }
+export type Whose = { of: FromWhom; by?: string }
 /** Nothing, when somebody has to find out who's meant. */
-export function whoseAre(said: string, people: readonly Person[]): Whose | undefined {
-  const bare = said.replace(/^the /i, ''),
+export function whoseAre(asked: string, people: readonly Person[]): Whose | undefined {
+  // "Maya's email", "Harbor Garages' letter"
+  const said = asked.replace(/[’']s?$/, ''),
+    bare = said.replace(/^the /i, ''),
     isTheirs = isKin(bare),
     [one, ...more] = people.filter((its) => isCalled(its, isTheirs ? bare : said))
   if (more.length) return undefined

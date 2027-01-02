@@ -1,0 +1,52 @@
+/* Who signs to you: all of them in a row, and you choose one. */
+.cast {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 6px 6px 12px;
+}
+.cast button {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  font-weight: 560;
+  color: var(--soft);
+}
+.cast .stage {
+  position: relative;
+  width: 100%;
+  height: 208px;
+  overflow: hidden;
+  border-radius: 26px;
+  background: var(--fill);
+}
+.tip + .foot {
+  padding-bottom: 26px;
+}
+.cast video {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: auto;
+  max-width: none;
+  height: 96%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.cast [data-checked] {
+  color: var(--ink);
+}
+.cast [data-checked] .stage {
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 0 0 6px var(--ink);
+}
+@media (max-width: 719px) {
+  .cast {
+    gap: 9px;
+  }
+  .cast .stage {
+    height: 128px;
+    border-radius: 22px;
+  }
+}

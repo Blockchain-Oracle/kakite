@@ -20,6 +20,11 @@ export type Offered =
   | { kind: 'letter'; title: string; words: string; app?: Example | undefined; where: string }
   /** Many empty boxes. `title`: what it's for, as it stands over them. */
   | { kind: 'form'; title: string; app?: Example | undefined; where: string }
+  /** They've marked words they can only read. Which ones nobody has looked at. */
+  | { kind: 'marked' }
+/** These can be turned down. The tip for what they've marked only says how it goes. */
+export type Asks = Exclude<Offered, { kind: 'marked' }>
+export const marksTip = (keys: readonly string[]) => `Press ${keys.join(' ')}, and I’ll sign it.`
 
 /** Notes and documents have no sentence of their own: there it simply writes. */
 export const isForWriting = (app: Example) => app === 'notes' || app === 'googledocs'
@@ -31,7 +36,7 @@ type Says = {
   /** On the button that ends it for good. */ never: string
   /** After that. */ off: string
 }
-export function offerSays(offered: Offered): Says {
+export function offerSays(offered: Asks): Says {
   if (offered.kind === 'typing')
     return {
       why: `You’re writing in ${offered.where}`,

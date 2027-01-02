@@ -166,6 +166,32 @@
   display: none;
 }
 
+/* From an office and not from a person: a plain letter. */
+.from-office {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 20px;
+  font: 480 15px/1.4 var(--says);
+  color: var(--soft);
+}
+.from-office > span:last-child {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+}
+.from-office .app-small {
+  width: 16px;
+  height: 16px;
+}
+.paper-answer .approval.inbox[data-notice] .theirs {
+  max-height: max(44dvh, 100dvh - 400px);
+  font: 480 18px/1.55 var(--says);
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
 /* What came with the letter: its name, and it opens in place of the letter. */
 .approval.inbox .letter-files {
   display: inline-flex;

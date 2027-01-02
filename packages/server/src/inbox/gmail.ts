@@ -168,7 +168,7 @@ function readOne(raw: unknown, me: string | null): Read | 'none' | undefined {
   }
 }
 
-function readThread(raw: unknown, me: string | null): Omit<Thread, 'at' | 'app'> | 'none' | undefined {
+function readThread(raw: unknown, me: string | null, most: number): Omit<Thread, 'at' | 'app'> | 'none' | undefined {
   const one = One.safeParse(raw)
   if (!one.success) return undefined
   const all = one.data.messages.map((message) => readOne(message, me))
@@ -186,17 +186,17 @@ function readThread(raw: unknown, me: string | null): Omit<Thread, 'at' | 'app'>
   return {
     id: one.data.id,
     ...aboutOf(said[0]!.about),
-    said: said.slice(-MOST_SAID).map(({ message }) => message),
+    said: said.slice(-most).map(({ message }) => message),
     ...(said.some(({ isNew }) => isNew) && { isNew: true }),
     ...(others && !last.message.isMine && { others }),
     link: linkTo(one.data.id, me),
   }
 }
 
-export function readAll(data: unknown, me: string | null): Found & { next?: string } {
+export function readAll(data: unknown, me: string | null, most = MOST_SAID): Found & { next?: string } {
   const all = All.safeParse(data)
   if (!all.success) return { threads: [], partial: true }
-  const read = (all.data.threads ?? []).map((one) => readThread(one, me)),
+  const read = (all.data.threads ?? []).map((one) => readThread(one, me, most)),
     { nextPageToken: next } = all.data
   return {
     threads: read.filter((one) => one !== undefined && one !== 'none'),

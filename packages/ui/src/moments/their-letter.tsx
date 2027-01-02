@@ -4,23 +4,27 @@ import { leavesLetter, letterCalled } from '@kakite/core/inbox/which-letter'
 import type { Thread } from '@kakite/core/inbox/thread'
 import { openIn } from '@kakite/core/inbox/says'
 import { lastOf, whoIn } from '@kakite/core/inbox/who-wrote'
+import { lastTime } from '@kakite/core/when'
 import { use, useEffect, useEffectEvent, type ReactNode } from 'react'
 import { useHint, useInFront } from '../frame/shape-context.ts'
 import { AnswerOnPaper } from '../frame/desk.tsx'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 import { useEntered } from '../use/entered.ts'
 import { toRead } from '../use/passes.ts'
+import { useThings } from '../use/things.ts'
 import { useAnswers, type Answer } from './answers.ts'
 import { useAttachedTo } from './attached-to.tsx'
 import { DayBeside } from './day-beside.tsx'
 import { Line } from './line.tsx'
 import { useOffered } from './offered.tsx'
-import { SignIt, SignsItself } from './sign-it.tsx'
+import { SignIt, SignItAgain, SignsItself } from './sign-it.tsx'
 import { useAsks } from './signed-answers.ts'
 import { YourWords } from './words.tsx'
 
 export const SIGN_IT = 'Sign your answer'
-const /** What's on the button, and it can be signed like every other. */ OTHERS = 'The others'
+const /** Nobody reads an answer to it. So what they say is for Kakite. */ ABOUT_IT = 'Ask me about it',
+  ABOUT_ON_PAPER = 'Sign or type about it',
+  /** What's on the button, and it can be signed like every other. */ OTHERS = 'The others'
 
 type Its = {
   thread: Thread
@@ -31,14 +35,18 @@ type Its = {
   begun: ((job: string) => void) | undefined
   look: (job: string) => void
   done: () => void
-  /** They've pressed “Sign it to me” already. */ signs?: boolean | undefined
+  /** They asked for it to be signed. Another one each time they ask, so it's signed once for each. */ signs?:
+    | string
+    | undefined
+  /** Only this of it is signed. */ part?: string
+  /** They asked for it by name, in these words. */ asked?: string
 }
 
 export function TheirLetter(its: Its) {
   const attached = useAttachedTo(its.thread, its.begun)
   if (attached.opened) return attached.opened
   // Somebody signed it to them the first time it stood here.
-  return <Opened {...its} signs={its.signs && !attached.wasOpen} attached={attached} />
+  return <Opened {...its} signs={its.signs && (attached.wasOpen ? '' : its.signs)} attached={attached} />
 }
 
 type Attached = Pick<ReturnType<typeof useAttachedTo>, 'asks' | 'row'>
@@ -52,8 +60,14 @@ function Opened({
   look,
   done,
   signs,
+  part,
+  asked,
   attached,
 }: Its & { attached: Attached }) {
+  const { isNotice } = thread,
+    toSign = part ?? openIn(thread),
+    onPaper = use(AnswerOnPaper),
+    asksFor = isNotice ? (onPaper ? ABOUT_ON_PAPER : ABOUT_IT) : SIGN_IT
   const answers = useAnswers(begun),
     answer = answers.of(thread),
     // Ready, it's still here for the moment until the card takes its place.
@@ -101,14 +115,17 @@ function Opened({
       else return undefined
       return ''
     },
-    ...(!isBusy && { answers: (its, begin) => answers.answer(thread, its, begin) }),
+    ...(isNotice
+      ? { reads: { name: asked ?? whoIn(thread), isLetter: true, words: () => openIn(thread) } }
+      : !isBusy && { answers: (its, begin) => answers.answer(thread, its, begin) }),
   })
-  useHint(isBusy ? undefined : SIGN_IT)
+  useHint(isBusy ? undefined : asksFor)
   return (
     <div className="reply hangs" data-goes={isBusy ? '' : undefined}>
-      {signs && <SignsItself isPressed id={lastOf(thread).id} words={openIn(thread)} />}
+      {signs && <SignsItself isPressed id={`${signs} ${lastOf(thread).id}`} words={toSign} />}
       <Letter
         thread={thread}
+        toSign={toSign}
         small={thread.about}
         answer={answer}
         isBusy={isBusy}
@@ -117,7 +134,8 @@ function Opened({
         offered={offered.row}
       >
         <div className="inbox-foot">
-          <p>{SIGN_IT}</p>
+          <p>{asksFor}</p>
+          {(signs !== undefined || asked) && <SignItAgain words={toSign} />}
           {back && (
             <button type="button" className="dark" onClick={back}>
               {OTHERS}
@@ -132,6 +150,7 @@ function Opened({
 /** Who wrote, what, and their answer to it. `children`: what can be done as long as there's none. */
 export function Letter({
   thread,
+  toSign,
   small,
   answer,
   isBusy,
@@ -142,6 +161,7 @@ export function Letter({
   children,
 }: {
   thread: Thread
+  /** What of it is signed, when it isn't all of it. */ toSign?: string
   small: string | undefined
   answer: Answer | undefined
   isBusy: boolean
@@ -156,21 +176,29 @@ export function Letter({
     name = whoIn(thread),
     doing = answer?.its?.steps.findLast(({ stands, looks }) => stands === 'doing' && !looks)
   return (
-    <article className="letter approval inbox" data-reads-ms={toRead(words)}>
-      <div className="who">
-        <PersonMark name={name} logo={thread.app} />
-        <span>
-          <b dir="auto">{name}</b>
-          <small dir="auto">{[small, alsoReads(thread)].filter(Boolean).join(' · ')}</small>
-        </span>
-      </div>
+    <article
+      className="letter approval inbox"
+      data-notice={thread.isNotice && onPaper ? '' : undefined}
+      data-reads-ms={toRead(words)}
+    >
+      {thread.isNotice && onPaper ? (
+        <FromOffice thread={thread} name={name} />
+      ) : (
+        <div className="who">
+          <PersonMark name={name} logo={thread.app} />
+          <span>
+            <b dir="auto">{name}</b>
+            <small dir="auto">{[small, alsoReads(thread)].filter(Boolean).join(' · ')}</small>
+          </span>
+        </div>
+      )}
       <p className="theirs" dir="auto">
         {words}
       </p>
       {row}
       {!isOff && <DayBeside thread={thread} said={answer?.words} />}
       {!isOff && offered}
-      <SignIt byRequest words={words} />
+      <SignIt byRequest words={toSign ?? words} />
       {answer?.words && <YourWords words={answer.words} isRead={isBusy} />}
       {isBusy && onPaper && (
         <AtIt app={doing?.logo ?? thread.app} says={doing?.says ?? `Your answer to ${name}`} stop={stop} />
@@ -178,6 +206,22 @@ export function Letter({
       {answer?.why && <Line isBeside says={answer.why} again={answer.again} />}
       {!isBusy && (!answer?.why || thread.invites) && children}
     </article>
+  )
+}
+
+/** Nobody in person wrote it. So it lies there like a letter that came in the post: from where, and when. */
+function FromOffice({ thread, name }: { thread: Thread; name: string }) {
+  const { apps } = useThings(),
+    app = apps.find(({ id }) => id === thread.at)?.name ?? ''
+  return (
+    <header className="from-office">
+      <span dir="auto">{name}</span>
+      <span>
+        {app && <AppMark small app={thread.app} name={app} />}
+        {app && `${app} · `}
+        {lastTime(lastOf(thread).at)}
+      </span>
+    </header>
   )
 }
 

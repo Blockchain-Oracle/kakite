@@ -41,8 +41,6 @@ export const Ways = z.strictObject({
   answers: AnswersIn,
   /** The signer signs slower, always. */
   slower: z.boolean(),
-  /** The English stands under the signer. */
-  beside: z.boolean(),
   /** The words of a talk stay when it's over. */
   keeps: Keeps,
 })
@@ -58,7 +56,6 @@ export const USUAL_WAYS: Ways = {
   signer: 'two',
   answers: 'both',
   slower: false,
-  beside: true,
   keeps: 'ask',
 }
 /** What somebody changed. A piece that adds a way adds it above. */

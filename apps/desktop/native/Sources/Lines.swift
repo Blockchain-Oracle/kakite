@@ -33,7 +33,8 @@ func linesOf(_ asked: ItsLines) -> [[Double]]? {
     // While they type to Kakite, it's in front itself.
     guard let (place, its) = found, front == place.app || front == getpid(), isItsWindowInFront(place) else { return nil }
     let seen = whatIsSeen(of: its.element, in: place)
-    let all = its.marks.map { lines(of: $0, in: its.element) } ?? lines(of: its, only: asked.part)
+    let onPage = its.stretch?.lines(of: asked.part) ?? []
+    let all = !onPage.isEmpty ? onPage : its.marks.map { lines(between: $0, in: its.element, only: asked.part) } ?? lines(of: its, only: asked.part)
     return all.filter { one in seen?.contains(CGPoint(x: one.midX, y: one.midY)) ?? true }.map { [$0.minX, $0.minY, $0.width, $0.height] }
   }
 }
@@ -72,14 +73,21 @@ func whatIsSeen(of element: AXUIElement, in place: Place) -> CGRect? {
 }
 
 private func isBlank(_ words: String) -> Bool { words.allSatisfy(\.isWhitespace) }
+private func letters(of words: String) -> String { words.filter { !$0.isWhitespace } }
+
+/// Where a part of the words is. Between two of them there can be a space, or the end of a line.
+private func place(of part: String, in all: String) -> NSRange? {
+  let its = part.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s+")
+  guard !its.isEmpty, let found = (try? NSRegularExpression(pattern: its))?.rangeOfFirstMatch(in: all, range: NSRange(location: 0, length: all.utf16.count)), found.location != NSNotFound else { return nil }
+  return found
+}
 
 /* ---- in a box, and wherever letters are counted ---- */
 
 private func lines(of its: Selected, only part: String?) -> [CGRect] {
   guard var range = its.range, words(in: range, of: its.element) == its.words else { return [] }
   if let part {
-    let at = (its.words as NSString).range(of: part)
-    guard at.location != NSNotFound else { return [] }
+    guard let at = place(of: part, in: its.words) else { return [] }
     range = CFRange(location: range.location + at.location, length: at.length)
   }
   let box = its.element, end = range.location + range.length, until = Date(timeIntervalSinceNow: longest)
@@ -119,26 +127,62 @@ private func asOne(_ range: CFRange, in box: AXUIElement) -> [CGRect] {
 
 /* ---- on a page, which has marks instead of numbers ---- */
 
-private func between(_ one: CFTypeRef, _ other: CFTypeRef, in page: AXUIElement) -> CFTypeRef? {
-  ask(page, "AXTextMarkerRangeForUnorderedTextMarkers", about: [one, other] as CFArray)
+private func between(_ one: AXTextMarker, _ other: AXTextMarker) -> AXTextMarkerRange { AXTextMarkerRangeCreate(nil, one, other) }
+private func marker(_ name: String, after here: AXTextMarker, in page: AXUIElement) -> AXTextMarker? {
+  guard let found = ask(page, name, about: here), CFGetTypeID(found) == AXTextMarkerGetTypeID() else { return nil }
+  return (found as! AXTextMarker)
+}
+/// Where it begins and where it ends, also when they marked it from the end. Chrome has no answer for that, but the range knows it by itself.
+func ends(of marks: CFTypeRef, in page: AXUIElement) -> (AXTextMarker, AXTextMarker)? {
+  guard CFGetTypeID(marks) == AXTextMarkerRangeGetTypeID() else { return nil }
+  let its = marks as! AXTextMarkerRange, both = [AXTextMarkerRangeCopyStartMarker(its), AXTextMarkerRangeCopyEndMarker(its)]
+  let sorted = ask(page, "AXTextMarkerRangeForUnorderedTextMarkers", about: both as CFArray).flatMap { CFGetTypeID($0) == AXTextMarkerRangeGetTypeID() ? ($0 as! AXTextMarkerRange) : nil } ?? its
+  return (AXTextMarkerRangeCopyStartMarker(sorted), AXTextMarkerRangeCopyEndMarker(sorted))
 }
 
-private func lines(of marks: CFTypeRef, in page: AXUIElement) -> [CGRect] {
-  let wordsOf = { (range: CFTypeRef) in ask(page, "AXStringForTextMarkerRange", about: range) as? String }
-  guard let start = ask(page, "AXStartTextMarkerForTextMarkerRange", about: marks), let end = ask(page, "AXEndTextMarkerForTextMarkerRange", about: marks), let all = wordsOf(marks)?.utf16.count else { return [] }
-  let until = Date(timeIntervalSinceNow: longest)
-  var found: [CGRect] = [], at = start, done = 0
-  while found.count < mostLines, Date() < until {
-    guard let stop = ask(page, "AXNextLineEndTextMarkerForTextMarker", about: at), let soFar = between(start, stop, in: page).flatMap(wordsOf)?.utf16.count else { break }
-    let isLast = soFar >= all
-    if let one = between(at, isLast ? end : stop, in: page), !isBlank(wordsOf(one) ?? ""), let its = rect(ask(page, "AXBoundsForTextMarkerRange", about: one)) { found.append(its) }
-    guard !isLast, soFar > done else { break }
-    done = soFar
-    at = stop
-    for _ in 0..<mostSpaces {
-      guard let next = ask(page, "AXNextTextMarkerForTextMarker", about: at), let letter = between(at, next, in: page).flatMap(wordsOf), isBlank(letter) else { break }
-      at = next
+func said(between one: AXTextMarker, _ other: AXTextMarker, in page: AXUIElement) -> String? { words(between: between(one, other), in: page) }
+private func words(between marks: CFTypeRef, in page: AXUIElement) -> String? { ask(page, "AXStringForTextMarkerRange", about: marks) as? String }
+
+/// So many letters further on. A page only says what comes next: first by words, and the last few letters one by one.
+private func mark(_ letters: Int, after start: AXTextMarker, in page: AXUIElement, until: Date) -> AXTextMarker? {
+  var here = start, done = 0
+  for next in ["AXNextWordEndTextMarkerForTextMarker", "AXNextTextMarkerForTextMarker"] {
+    while done < letters, Date() < until, let then = marker(next, after: here, in: page), !CFEqual(then, here), let count = words(between: between(start, then), in: page)?.utf16.count, count <= letters {
+      here = then
+      done = count
     }
   }
-  return found
+  return done == letters ? here : nil
+}
+
+func lines(between marks: CFTypeRef, in page: AXUIElement, only part: String?) -> [CGRect] {
+  let wordsOf = { (range: CFTypeRef) in words(between: range, in: page) }
+  guard let (start, end) = ends(of: marks, in: page), let all = wordsOf(marks) else { return [] }
+  let length = all.utf16.count
+  guard let wanted = part.map({ place(of: $0, in: all) }) ?? NSRange(location: 0, length: length) else { return [] }
+  let until = Date(timeIntervalSinceNow: longest), stops = wanted.location + wanted.length
+  /// `at` is so many letters after the start, and the line before it ended at `done`.
+  var found: [CGRect] = [], saw = "", at = start, from = 0, done = 0
+  while found.count < mostLines, Date() < until {
+    guard let stop = marker("AXNextLineEndTextMarkerForTextMarker", after: at, in: page), let soFar = wordsOf(between(start, stop))?.utf16.count else { break }
+    let isLast = soFar >= stops
+    if soFar > wanted.location,
+      let first = wanted.location > from ? mark(wanted.location - from, after: at, in: page, until: until) : at,
+      let last = !isLast ? stop : stops == length ? end : mark(stops - max(from, wanted.location), after: first, in: page, until: until),
+      let says = wordsOf(between(first, last)), !isBlank(says), let its = rect(ask(page, "AXBoundsForTextMarkerRange", about: between(first, last))) {
+      found.append(its)
+      saw += says
+    }
+    guard !isLast, soFar > done else { break }
+    done = soFar
+    from = soFar
+    at = stop
+    for _ in 0..<mostSpaces {
+      guard let next = marker("AXNextTextMarkerForTextMarker", after: at, in: page), let letter = wordsOf(between(at, next)), isBlank(letter) else { break }
+      at = next
+      from += letter.utf16.count
+    }
+  }
+  // Other words than these are never marked. Then they stand under whoever signs.
+  return letters(of: saw) == letters(of: part ?? all) ? found : []
 }

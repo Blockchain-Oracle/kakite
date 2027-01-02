@@ -199,7 +199,7 @@ func whereTheyAre(never: Never?, pin: Bool = false, click: Bool = false) -> Wher
   return line.sync {
     var now = never != nil && mayType(into: app, asking: false) ? place(in: app) : nil
     // What they selected isn't read in there either.
-    if !click, let never, let found = now, found.cursor != .password, leftOut(found, by: never) == nil { now?.selected = selected(in: found.focused, isBox: found.cursor == .box) }
+    if !click, let never, let found = now, found.cursor != .password, leftOut(found, by: never) == nil { now?.selected = selected(in: found, by: never) }
     let captured = now ?? Place(app: app, window: nil, title: "", focused: nil, label: "", cursor: isTypingHidden() ? .password : .unknown)
     if !click { held = captured }
     var found = Where(app: app, name: name, cursor: captured.cursor, selected: captured.selected?.said)

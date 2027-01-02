@@ -1,365 +1,187 @@
-// Somebody signs to you: they stand on the page, cut out, with the words under them. What it's about can be anything with words in it.
-import { linkName } from '@kakite/core/link/message'
-import { looksEnglish } from '@kakite/core/signing/shorter'
-import { type OpenSigner } from '@kakite/core/signing/signer'
-import { partsOf, secondsFor } from '@kakite/core/signing/to-sign'
-import { Captions, CaptionsOff, Send } from 'lucide-react'
-import { useEffect, useEffectEvent, useSyncExternalStore } from 'react'
-import { type Link, type Shown, type Signs } from '../engine/signer.ts'
-import { useEnter } from '../frame/enter.tsx'
-import { LinkSheet } from '../frame/link-sheet.tsx'
+// Somebody signs to you. They stand there cut out, with nothing round them: on the upper edge of Home's paper, or else on the lower edge of the screen, beside the words it's about. What they sign is marked where it stands. Only when it stands nowhere, it's under them.
+import { highOnPaper, standsAt, wideFor, WORDS_HIGH } from '@kakite/core/signing/stands-at'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type PointerEvent as Pressed,
+} from 'react'
+import { createPortal } from 'react-dom'
+import type { Shown } from '../engine/signer.ts'
 import { Marked } from '../parts/marked.tsx'
-import { useMe, useWays } from '../use/me.ts'
+import { dragThreshold } from '../use/edge.ts'
 import { useEngine } from '../use/provider.tsx'
-import { Stand } from './stand.tsx'
+import { useShown } from '../use/shown.ts'
+import { useStands } from '../use/signs.ts'
+import type { TheirSigning } from '../use/the-signer.ts'
 
-/** Nobody asked for it, so it doesn't stay for longer than they need to say "again". */
-const LEAVES_AFTER_MS = 8_000
-/** What it says still stands there, with what can be pressed. So they go sooner. */
-const OWN_LEAVES_AFTER_MS = 2_500
+/** They go down behind the edge, and that's seen, also when it's over. */
+const LEAVES_MS = 550
 
-/* ---------- they stand there ---------- */
-
-type Next = {
-  /** It says what they mean, so it may go. What's sent is what was signed, or nothing. */ send: (
-    words: string,
-    id: string | undefined,
-  ) => void
-  /** It doesn't. */ change: () => void
-  review: (job: string) => void
-  keyboard?: (editing: boolean) => void
+const resized = (hear: () => void) => {
+  addEventListener('resize', hear)
+  return () => removeEventListener('resize', hear)
 }
+const useRoom = () =>
+  [
+    useSyncExternalStore(
+      resized,
+      () => innerWidth,
+      () => 0,
+    ),
+    useSyncExternalStore(
+      resized,
+      () => innerHeight,
+      () => 0,
+    ),
+  ] as const
+
 export function TheSigner({
-  signs: { shown, close, signTo, askLink, makeLink, noLink },
-  send,
-  change,
-  review,
-  keyboard,
-}: { signs: Signs } & Next) {
-  if (!shown) return null
-  const { link } = shown
-  if (link?.address)
-    return (
-      <LinkSheet
-        kind="letter"
-        address={link.address}
-        keyboard={keyboard}
-        close={noLink}
-        made={{
-          id: link.id,
-          to: link.to,
-          review: (id) => {
-            close()
-            review(id)
-          },
-        }}
-      />
-    )
-  const { of, mine } = shown,
-    leaves = (then: () => void) => () => {
-      close()
-      then()
-    }
-  const all = {
-    again: () => void signTo(of, { whole: shown.is === 'all', mine }),
-    all: () => void signTo(of, { whole: true, mine }),
-    close,
-    send: leaves(() => send(of, mine?.id)),
-    change: leaves(change),
-    askLink,
-    noLink,
-    makeLink: (withAll: boolean) => void makeLink(withAll),
-  }
-  return shown.signer ? (
-    <Standing key={shown.id} {...shown} {...all} signer={shown.signer} />
-  ) : (
-    <Coming key={shown.id} {...shown} {...all} />
-  )
-}
-type Does = {
-  again: () => void
-  all: () => void
-  close: () => void
-  send: () => void
-  change: () => void
-  askLink: () => void
-  makeLink: (withAll: boolean) => void
-  noLink: () => void
-}
-
-/** It's being made short, or it can't be. */
-function Coming({ of, fault, again, close }: Shown & Does) {
-  const enter = useEnter(),
-    isGuest = fault?.code === 'sign-in-first'
-  return (
-    <Stand
-      close={close}
-      isComing={!fault}
-      says={
-        <>
-          <p role="status">
-            {!fault ? (
-              <>
-                <span className="spinner" aria-hidden /> Making it short
-              </>
-            ) : isGuest ? (
-              fault.says
-            ) : (
-              <>
-                I can’t read this language right now.<small>{fault.says}</small>
-              </>
-            )}
-          </p>
-          {isGuest && (
-            <div className="gap">
-              <button type="button" className="dark white" onClick={() => enter()}>
-                Sign in
-              </button>
-            </div>
-          )}
-          {fault?.again && (
-            <div className="gap">
-              <button type="button" className="dark white" onClick={again}>
-                Try again
-              </button>
-            </div>
-          )}
-          {!fault && (
-            <small className="of" dir="auto">
-              {of.slice(0, 160)}
-            </small>
-          )}
-        </>
-      }
-    />
-  )
-}
-
-const about = (seconds: number) =>
-  seconds < 55 ? `${Math.max(5, Math.round(seconds / 5) * 5)} s` : `${Math.round(seconds / 60)} min`
-
-function Standing({
-  signer,
-  of,
-  is,
-  says,
-  byItself,
-  mine,
-  isOwn,
-  link,
-  all,
+  its,
   close,
-  send,
-  change,
-  askLink,
-  makeLink,
-  noLink,
-}: Shown & Does & { signer: OpenSigner }) {
-  const now = useSyncExternalStore(signer.listen, () => signer.now),
-    { phase, at, slower, isThere, fault } = now,
-    { parts } = signer
-  const engine = useEngine(),
-    { beside, answers } = useWays()
-  const leaves = useEffectEvent(close),
-    isWritten = phase === 'words',
-    isLeaving = byItself && !link && (phase === 'done' || (isWritten && !fault?.again)),
-    gone = useEffectEvent(() => {
-      close()
-      isOwn?.lost()
-    }),
-    isLost = Boolean(isOwn) && isWritten
+  stage,
+}: {
+  its: TheirSigning
+  close: () => void
+  /** The paper they stand on. */ stage?: HTMLElement | undefined
+}) {
+  const { shown } = its,
+    isOver = !shown,
+    [last, setLast] = useState<Shown>()
+  if (shown?.signer && shown !== last) setLast(shown)
   useEffect(() => {
-    if (isLost) gone()
-  }, [isLost])
-  useEffect(() => {
-    if (!isLeaving) return
-    const over = setTimeout(leaves, isOwn ? OWN_LEAVES_AFTER_MS : LEAVES_AFTER_MS)
-    return () => clearTimeout(over)
-  }, [isLeaving, isOwn])
+    if (!isOver) return
+    const timer = setTimeout(() => setLast(undefined), LEAVES_MS)
+    return () => clearTimeout(timer)
+  }, [isOver])
 
-  // Nobody comes, so what it's about stands in the shape again, whole. In another language it's only here.
-  const part = parts[at],
-    isThereToo = byItself && looksEnglish(of),
-    rest = is === 'short' ? secondsFor(partsOf(of)) : 0
-  const slow = (to: boolean) => {
-    signer.slower(to)
-    if (phase === 'done') signer.again()
-    if (phase === 'waiting') signer.goOn()
-  }
-  return (
-    <Stand
-      close={close}
-      isComing={!isWritten}
-      isThere={isThere && !isWritten}
-      isAlone={byItself && answers === 'signs' && !isWritten}
-      signer={signer}
-      says={
-        link ? (
-          <Links link={link} hasMore={is === 'short'} make={makeLink} not={noLink} />
-        ) : (
-          <>
-            {says && at === 0 && <small>{says}</small>}
-            {mine?.to && phase !== 'done' && <small>{mine.to} gets:</small>}
-            {mine?.sends && phase === 'done' && <small>Is this what you mean?</small>}
-            {isWritten ? (
-              isThereToo ? (
-                <small role="status">{fault?.says}</small>
-              ) : (
-                <p role="status" className="all" dir="auto">
-                  {parts.map((one) => one.says).join(' ')}
-                  <small>{fault?.says}</small>
-                </p>
-              )
-            ) : (
-              (beside || !isThere) &&
-              part && (
-                <p dir="auto">
-                  <Marked words={part.says} />
-                </p>
-              )
-            )}
-            {!isWritten && !isThere && (
-              <small role="status">{phase === 'waiting' ? 'It waits for you' : 'The signer is coming'}</small>
-            )}
-            {!isWritten && isThere && phase === 'coming' && <small role="status">The next one is coming</small>}
-            <div className="gap">
-              {isWritten ? (
-                fault?.again && (
-                  <button type="button" className="dark white" onClick={signer.tryAgain}>
-                    Try again
-                  </button>
-                )
-              ) : (
-                <>
-                  {phase === 'done' && mine?.sends && (
-                    <button type="button" className="dark white" onClick={send}>
-                      <Send size={16} aria-hidden />
-                      Send
-                    </button>
-                  )}
-                  {phase === 'done' ? (
-                    <button type="button" className={mine?.sends ? 'dark' : 'dark white'} onClick={signer.again}>
-                      Again
-                    </button>
-                  ) : phase === 'waiting' ? (
-                    <button type="button" className="dark white" onClick={signer.goOn}>
-                      Go on
-                    </button>
-                  ) : (
-                    isThere && (
-                      <button type="button" className="dark" onClick={signer.wait}>
-                        Wait
-                      </button>
-                    )
-                  )}
-                  {isThere && parts.length > 1 && (
-                    <button type="button" className="dark" onClick={signer.back}>
-                      Back
-                    </button>
-                  )}
-                  {isThere && (
-                    <button type="button" className="dark" onClick={() => slow(!slower)}>
-                      {slower ? 'Usual speed' : 'Slower'}
-                    </button>
-                  )}
-                  {is === 'short' && (
-                    <button type="button" className="dark" onClick={all}>
-                      All of it, {about(rest)}
-                    </button>
-                  )}
-                  {phase === 'done' && mine?.sends && !mine.isFixed && (
-                    <button type="button" className="dark" onClick={change}>
-                      Change it
-                    </button>
-                  )}
-                  {phase === 'done' && !mine?.sends && !isOwn && (
-                    <button type="button" className="dark" onClick={() => askLink()}>
-                      Send it signed
-                    </button>
-                  )}
-                  {isThere && (
-                    <button
-                      type="button"
-                      className="captions"
-                      aria-label={beside ? 'Hide the words' : 'Show the words'}
-                      title={beside ? 'Hide the words' : 'Show the words'}
-                      onClick={() => void engine.me.setWays({ beside: !beside }).catch(() => {})}
-                    >
-                      {beside ? <Captions size={20} aria-hidden /> : <CaptionsOff size={20} aria-hidden />}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </>
-        )
-      }
-    />
-  )
+  const shut = useEffectEvent((press: KeyboardEvent) => {
+    if (press.key !== 'Escape' || press.defaultPrevented) return
+    press.preventDefault()
+    close()
+  })
+  useEffect(() => {
+    if (isOver) return
+    const pressed = (press: KeyboardEvent) => shut(press)
+    document.addEventListener('keydown', pressed, true)
+    return () => document.removeEventListener('keydown', pressed, true)
+  }, [isOver])
+
+  const there = shown?.signer ? shown : isOver ? last : undefined
+  if (!there?.signer) return null
+  const person = <Person key={there.id} its={its} seen={there.signer.seen} isOnPaper={Boolean(stage)} />
+  return stage ? createPortal(person, stage) : person
 }
 
-/** A link for somebody else who signs. Nothing is made before they say so, and it says what's in it. */
-function Links({
-  link: { is, to, fault, isRereading },
-  hasMore,
-  make,
-  not,
+function Person({
+  its: { isUp, isBig, words, box },
+  seen,
+  isOnPaper,
 }: {
-  link: Link
-  hasMore: boolean
-  make: (withAll: boolean) => void
-  not: () => void
+  its: TheirSigning
+  seen: NonNullable<Shown['signer']>['seen']
+  isOnPaper: boolean
 }) {
-  const person = useMe().data?.person,
-    enter = useEnter(),
-    from = linkName('letter', person?.name)
-  if (!person || person.guest)
-    return (
-      <>
-        <p>Sign in first. Then I can say who it’s from, and you can take it back.</p>
-        <div className="gap">
-          <button type="button" className="dark white" onClick={() => enter()}>
-            Sign in
-          </button>
-          <button type="button" className="dark" onClick={not}>
-            Not now
-          </button>
-        </div>
-      </>
-    )
-  const isMaking = is === 'making'
+  const engine = useEngine(),
+    place = useStands(),
+    room = useRoom(),
+    shown = useShown(seen),
+    it = useRef<HTMLElement>(null),
+    from = useRef<{ x: number; left: number; isMoving: boolean }>(undefined),
+    [moved, setMoved] = useState<number>(),
+    /** They go down together with whoever signed them. */ [lastWords, setLastWords] = useState(words),
+    /** And they go down where they stood, also when the words they stood beside aren't marked any more. */
+    [last, setLast] = useState<{ left: number; width: number }>()
+  if (words && words !== lastWords) setLastWords(words)
+  const under = words ?? (isUp ? undefined : lastWords),
+    base = under ? WORDS_HIGH : 0,
+    high = highOnPaper(room, isBig),
+    /** Where the words are is known only once they've been found. Until then nobody is there, so nobody jumps. */
+    stands = isOnPaper
+      ? { left: 0, width: wideFor(high) }
+      : standsAt({
+          room,
+          words: box,
+          isBig,
+          hasWords: Boolean(under),
+          put: place.right === undefined ? undefined : room[0] - place.right,
+          side: place.side,
+        }),
+    stood = (!isUp && last) || stands
+  if (isUp && (last?.left !== stands.left || last.width !== stands.width)) setLast(stands)
+  // The paper goes down, so they have room over it.
+  useLayoutEffect(() => {
+    if (!isOnPaper || !isUp) return
+    const { style, dataset } = document.documentElement
+    dataset.signedOn = 'paper'
+    style.setProperty('--signer-tall', `${high + base}px`)
+    return () => {
+      delete dataset.signedOn
+      style.removeProperty('--signer-tall')
+    }
+  }, [isOnPaper, isUp, high, base])
+
+  const down = (press: Pressed) => {
+    const now = it.current?.getBoundingClientRect()
+    if (!now || press.button || isOnPaper) return
+    press.currentTarget.setPointerCapture(press.pointerId)
+    from.current = { x: press.clientX, left: now.left, isMoving: false }
+  }
+  const move = (press: Pressed) => {
+    const began = from.current
+    if (!began) return
+    const by = press.clientX - began.x
+    if (!began.isMoving && Math.abs(by) < dragThreshold) return
+    began.isMoving = true
+    setMoved(Math.min(Math.max(0, began.left + by), room[0] - stood.width))
+  }
+  const up = () => {
+    if (from.current?.isMoving && moved !== undefined) engine.signs.put({ right: room[0] - moved })
+    from.current = undefined
+    setMoved(undefined)
+  }
   return (
-    <>
-      <p>
-        I’ll make a link{to && ` for ${to}`}. Anybody who has it can watch this and read the words.
-        <small>{from ? `It says it’s from ${from}. ` : ''}You can take it back in your Library.</small>
-      </p>
-      {fault ? (
-        <small role="status">{fault.says}</small>
-      ) : (
-        isRereading && <small role="status">I’m making sure that was a yes. About 15 seconds.</small>
-      )}
-      <div className="gap">
-        <button
-          type="button"
-          className="dark white"
-          disabled={isMaking}
-          aria-busy={isMaking || undefined}
-          onClick={() => make(false)}
-        >
-          {isMaking && <span className="spinner" aria-hidden />}Make the link
-        </button>
-        {hasMore && !isMaking && (
-          <button type="button" className="dark" onClick={() => make(true)}>
-            With the whole text
-          </button>
-        )}
-        {!isMaking && (
-          <button type="button" className="dark" onClick={not}>
-            Not now
-          </button>
-        )}
+    <section
+      ref={it}
+      className="who-signs"
+      aria-label="The signer"
+      data-up={isUp || undefined}
+      data-on={isOnPaper ? 'paper' : 'edge'}
+      data-moves={moved === undefined ? undefined : ''}
+      style={
+        {
+          '--left': `${moved ?? stood.left}px`,
+          '--wide': `${stood.width}px`,
+          '--tall': `${high}px`,
+          '--base': `${base}px`,
+        } as CSSProperties
+      }
+    >
+      <div className="signer-person" aria-hidden>
+        <canvas ref={shown} />
+        <span
+          className="hold"
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+          onLostPointerCapture={up}
+        />
       </div>
-    </>
+      {lastWords && (
+        <div className="their-words" role="status" data-gone={!words || undefined} aria-hidden={!words}>
+          {lastWords.from && <small>From {lastWords.from}</small>}
+          <p key={lastWords.at} dir="auto" style={{ '--for': `${lastWords.seconds}s` } as CSSProperties}>
+            <span>
+              <Marked words={lastWords.says} />
+            </span>
+          </p>
+        </div>
+      )}
+    </section>
   )
 }

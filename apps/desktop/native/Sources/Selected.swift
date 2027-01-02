@@ -30,6 +30,8 @@ struct Selected {
   var sides: Sides?
   /// A page's own way to say where they are. It can only be compared.
   var marks: CFTypeRef?
+  /// The same words as they stand on a page they only read.
+  var stretch: Stretch?
 }
 
 struct Sides { let before, after: String }
@@ -52,7 +54,7 @@ extension Selected {
   /// Without the spaces and empty lines at its ends: that's how the page knows them.
   var bare: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
   var said: Selection {
-    let inner = bare, isCut = inner.utf16.count > longestSelected
+    let inner = stretch?.words ?? bare, isCut = inner.utf16.count > longestSelected
     return Selection(
       words: isCut ? firstPart(of: inner) : inner, canChange: canChange && !isCut, isCut: isCut, link: link,
       frame: frame.map { .init(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height) })
@@ -154,6 +156,14 @@ func selected(in focused: AXUIElement?, isBox: Bool) -> Selected? {
     element = part(kAXParentAttribute, of: now)
   }
   return nil
+}
+
+/// With its paragraphs, if it's on a page they only read. What they can change is a box, and that knows its own lines.
+func selected(in place: Place, by never: Never) -> Selected? {
+  guard var its = selected(in: place.focused, isBox: place.cursor == .box) else { return nil }
+  guard !its.canChange, let marks = its.marks ?? read(its.element, "AXSelectedTextMarkerRange"), let window = place.window.flatMap(frame(of:)) else { return its }
+  its.stretch = Stretch(of: marks, saying: its.words, in: its.element, seenIn: window, by: never)
+  return its
 }
 
 /// The same sentence can be there twice. So where it stands counts too: the place, or on a page its own mark or the same spot on the screen, or what's on both sides of it.

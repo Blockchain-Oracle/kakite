@@ -177,7 +177,18 @@ export const asksToDraw = (words: string) => DRAW.test(bareName(words))
 /** "All of it", and not only what matters most in it. */
 export const asksForAll = (words: string) => ALL.test(bareName(words))
 
-export type ToSigner = 'link' | 'again' | 'back' | 'slower' | 'usual' | 'wait' | 'go on' | 'all' | 'stop'
+export type ToSigner =
+  | 'link'
+  | 'again'
+  | 'back'
+  | 'slower'
+  | 'usual'
+  | 'bigger'
+  | 'smaller'
+  | 'wait'
+  | 'go on'
+  | 'all'
+  | 'stop'
 const TO_SOMEBODY = '(?: (?:to|with) .+)?',
   SIGNED = '(?:signed|in (?:sign(?:s| language)|asl))'
 const TO_SIGNER: [ToSigner, RegExp][] = [
@@ -205,6 +216,8 @@ const TO_SIGNER: [ToSigner, RegExp][] = [
     'usual',
     /^(?:(?:sign|go) )?(?:a (?:bit|little) )?(?:faster|quicker|too slow|(?:at )?(?:the )?(?:usual|normal)(?: speed)?|speed up)$/,
   ],
+  ['bigger', /^(?:(?:sign |make (?:it|them|her|him) |you )?(?:a (?:bit|little) )?(?:bigger|larger)|too small)$/],
+  ['smaller', /^(?:(?:sign |make (?:it|them|her|him) |you )?(?:a (?:bit|little) )?smaller|too big)$/],
   ['wait', /^(?:wait|pause|hold on|hold it|one moment|one second|wait a (?:moment|second|minute|bit))$/],
   ['go on', /^(?:go on|carry on|continue|keep going|play|resume|next)$/],
   [

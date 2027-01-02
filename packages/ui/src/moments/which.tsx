@@ -3,16 +3,15 @@ import { FIRST_APPS, TO_PEOPLE, usable } from '@kakite/core/apps/app'
 import { askedNow, type Job } from '@kakite/core/kept/job'
 import { knownAs, namedIn, nobodyCalled, type Shown } from '@kakite/core/sentence/known-as'
 import { lastTime } from '@kakite/core/when'
-import { Trash2 } from 'lucide-react'
 import { use } from 'react'
 import { device } from '../engine/device.ts'
 import { AnswerOnPaper } from '../frame/desk.tsx'
 import { useHint } from '../frame/shape-context.ts'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
-import { Button } from '../parts/button.tsx'
 import { apart } from '../parts/face.tsx'
-import { Tiles, type Tile } from '../parts/pick.tsx'
+import type { Tile } from '../parts/pick.tsx'
 import { useKind, useThings } from '../use/things.ts'
+import { PickOne } from './pick-one.tsx'
 
 /** `isOut`: nobody signed in there yet, while another one of them is. */
 export const tilesOf = (of: readonly Shown[], isOut?: (one: Shown) => boolean): Tile[] => {
@@ -76,22 +75,19 @@ export function Which({
   // On paper that's what stands in the box under it.
   useHint(onPaper && isNew ? OR_THE_NAME : undefined)
   return (
-    <section className="which-one" aria-busy={busy} data-new={isNew || undefined}>
-      <header>
-        {whose && <PersonMark name={whose} />}
-        <h2 dir="auto">{asks}</h2>
-        {why && <p>{why}</p>}
-      </header>
-      <p className="asked-for" dir="auto">
-        {message?.words ?? askedNow(job)}
-      </p>
-      <Tiles of={tilesOf(of, isOut)} pick={(says) => !busy && pick(says)} />
-      <div className="ends">
-        {isNew ? <span className="or-sign">{OR_THE_NAME}</span> : <small>{isWhere && 'I ask this only once.'}</small>}
-        <Button look="round" aria-label="Throw it away" title="Throw it away" disabled={busy} onClick={drop}>
-          <Trash2 size={21} aria-hidden />
-        </Button>
-      </div>
-    </section>
+    <PickOne
+      asks={asks}
+      face={whose && <PersonMark name={whose} />}
+      why={why}
+      said={message?.words ?? askedNow(job)}
+      of={tilesOf(of, isOut)}
+      foot={
+        isNew ? <span className="or-sign">{OR_THE_NAME}</span> : <small>{isWhere && 'I ask this only once.'}</small>
+      }
+      isNew={isNew}
+      isBusy={busy}
+      pick={pick}
+      drop={drop}
+    />
   )
 }

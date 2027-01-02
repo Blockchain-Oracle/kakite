@@ -1,4 +1,5 @@
 // Whoever signs to you, for a part of the screen: what they sign now, and what "sign this to me" is about.
+import { isAtIt } from '@kakite/core/signing/signer-now'
 import { createContext, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { How, Signs } from '../engine/signer.ts'
 import { useNote } from './note.ts'
@@ -13,6 +14,23 @@ export function useSigns(): Signs {
     shown = useStore(signer.shown)
   useEffect(() => here.leaves, [here])
   return { ...here, shown: shown?.page === globalThis.document ? shown : undefined }
+}
+
+/** What's signed on this page right now, or was a moment ago. */
+export function useSignsHere(): Signs['shown'] {
+  const shown = useStore(useEngine().signer.shown)
+  return shown?.page === globalThis.document ? shown : undefined
+}
+/** Somebody stands there and signs, or is on their way. Kakite's own lines don't count: what they're about stays in front. */
+export function useIsSigned() {
+  const shown = useSignsHere(),
+    signer = shown?.signer,
+    is = useSyncExternalStore(
+      signer?.listen ?? never,
+      () => !signer || isAtIt(signer.now),
+      () => false,
+    )
+  return shown && !shown.isOwn && !shown.fault && !shown.isHeld && is ? shown : undefined
 }
 
 /** The camera waits for their hands as long as somebody signs to them. `isAt`: they're at it right now, and not at the end. */
@@ -61,6 +79,7 @@ type Asks = {
   own: Signs['own']
   isSigning: Signs['isSigning']
   /** They want the next answer signed. */ wants: Signs['wants']
+  /** One of the words that stand beside whoever signs. */ press: Signs['press']
   /** What "sign this to me" means right now. What it gives back takes it away again. */ means: (
     what: Meant,
   ) => () => void
@@ -72,4 +91,5 @@ export const SignsContext = createContext<Asks>({
   means: () => () => {},
   isSigning: () => false,
   wants: () => {},
+  press: () => {},
 })

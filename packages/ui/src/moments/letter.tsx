@@ -81,7 +81,7 @@ export function Letter({
         <Marks words={words} gaps={gaps} unsure={letter.unsure} />
       </LetterWords>
       {letter.small && <p className="in-short">{letter.small}</p>}
-      <SignIt words={meant} byRequest mine={{ id: `${id} ${words}`, to: name || undefined }} />
+      <SignIt words={meant} byRequest isMine />
       <PartOf value={partOf}>
         {gaps.length > 0 && (
           <AsksGap words={meant} gaps={gaps} busy={busy} put={(to) => void letter.fill(to)} refused={letter.refused} />

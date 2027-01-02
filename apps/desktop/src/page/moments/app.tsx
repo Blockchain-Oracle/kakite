@@ -35,12 +35,14 @@ function linesOf(page: HTMLElement, words: string): Box[] {
   return []
 }
 
-export function PretendApp({ name, says, selected, box: lies, about }: NonNullable<Moment['behind']>) {
+export function PretendApp({ name, says, selected, isRight, box: lies, about }: NonNullable<Moment['behind']>) {
   const pageRef = useRef<HTMLElement>(null),
     boxRef = useRef<HTMLElement>(null)
   const [all, setAll] = useState(says),
     [its, setIts] = useState(selected),
-    [held, setHeld] = useState<{ how: HeldHow; part?: string | undefined } & Partial<Leaving>>(),
+    [held, setHeld] = useState<
+      { how: HeldHow; part?: string | undefined; lines?: Box[]; strong?: Box[] } & Partial<Leaving>
+    >(),
     [written, setWritten] = useState(lies),
     [isLit, setIsLit] = useState(false),
     [lines, setLines] = useState<Box[]>([]),
@@ -101,6 +103,36 @@ export function PretendApp({ name, says, selected, box: lies, about }: NonNullab
     window.parent.addEventListener('asked-of-mac', hears)
     return () => window.parent.removeEventListener('asked-of-mac', hears)
   }, [])
+  const signs = useEffectEvent((what: 'selected' | 'letter' | null, part?: string) => {
+    const page = pageRef.current
+    if (!what || !page) {
+      setHeld((now) => (now?.how === 'signs' ? undefined : now))
+      return null
+    }
+    const these = (what === 'selected' ? (its ?? '').split('\n') : all.filter((one) => one !== about)).flatMap((one) =>
+        linesOf(page, one),
+      ),
+      strong = part ? linesOf(page, part) : []
+    setHeld({ how: 'signs', lines: these, strong })
+    if (!these.length) return null
+    const left = Math.min(...these.map(([x]) => x)),
+      top = Math.min(...these.map(([, y]) => y))
+    return {
+      box: [
+        left,
+        top,
+        Math.max(...these.map(([x, , w]) => x + w)) - left,
+        Math.max(...these.map(([, y, , h]) => y + h)) - top,
+      ] satisfies Box,
+      isMarked: !part || strong.length > 0,
+    }
+  })
+  useEffect(() => {
+    window.parent.signsBehind = (what, part) => signs(what, part)
+    return () => {
+      delete window.parent.signsBehind
+    }
+  }, [])
   const words = held?.part ?? its
   useLayoutEffect(() => {
     const page = held?.how === 'leaves' ? boxRef.current : pageRef.current
@@ -109,7 +141,7 @@ export function PretendApp({ name, says, selected, box: lies, about }: NonNullab
   return (
     <>
       <h1>{name}</h1>
-      <main ref={pageRef}>
+      <main ref={pageRef} data-right={isRight || undefined}>
         {all.map((one) => (
           <p key={one}>{one}</p>
         ))}
@@ -122,7 +154,7 @@ export function PretendApp({ name, says, selected, box: lies, about }: NonNullab
           </button>
         </footer>
       )}
-      {held && <Held key={held.how} {...held} lines={lines} />}
+      {held && <Held key={held.how} {...held} lines={held.lines ?? lines} />}
       {drawn.length > 0 && <Drawn marks={drawn} width={innerWidth} height={innerHeight} />}
     </>
   )

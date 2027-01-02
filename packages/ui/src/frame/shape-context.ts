@@ -66,7 +66,7 @@ export type InFront = {
   file?: { id: string; asked: string; name: string; /** It came from there. */ outOf?: string | undefined }
   /** Something of theirs to read, on its own page, like a kept talk. What they ask here goes along with it. */
   reads?:
-    | { name: string; words: () => string }
+    | { name: string; isLetter?: true; words: () => string }
     | /** They haven't said yet if it's kept. So its words stay here, and only that is known. */ 'not-kept'
   /** What stands there, in a sentence for whoever thinks: "delete them" is about that. Never what somebody wrote to them. */
   lies?: { asked: string; said: string }

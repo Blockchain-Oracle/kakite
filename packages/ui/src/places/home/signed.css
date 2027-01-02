@@ -1,0 +1,53 @@
+/* Somebody signs what lies on Home's paper: it goes down to make room for them, and what doesn't fit any more scrolls inside of it. */
+.home-desk::before {
+  transition: flex 0.55s var(--slow);
+}
+html[data-signed-on='paper'] .home-desk {
+  --signer-room: calc(var(--signer-tall) + 26px);
+  --below-paper: 26px;
+  /* What's round the words on a paper that came by itself: its edges, and its last row. */
+  --beside-words: 150px;
+}
+html[data-signed-on='paper'] .home-desk::before {
+  content: '';
+  flex: 0 0 calc(var(--signer-room) - var(--desk-top, 0px) - var(--between));
+}
+html[data-signed-on='paper'] .home-desk :is(.reading-paper[data-from='home'], .approval .words) {
+  max-height: max(120px, calc(100dvh - var(--signer-room) - var(--beside-words)));
+  overflow-y: auto;
+}
+/* Their last row stays in sight, and the whole of what stands above it goes up and down. */
+html[data-signed-on='paper'] .home-desk .writing-sheet:has(> .paper-answer:not(:empty)) {
+  max-height: max(260px, calc(100dvh - var(--signer-room) - var(--below-paper)));
+}
+html[data-signed-on='paper'] .writing-sheet > .paper-answer {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+html[data-signed-on='paper'] .writing-sheet > .paper-answer .theirs {
+  max-height: none;
+  animation: none;
+}
+.front-paper > h2 {
+  transition: opacity 0.25s;
+}
+html[data-signed-on='paper'] .front-paper > h2 {
+  opacity: 0;
+}
+/* Stop, and then Again, stand where “Sign it to me” does. With “All of it” beside them there's nothing to type. */
+form:has(.signer-row > *) .sheet-starts:has(.signs-again),
+.signer-acts:has(.signer-row > *) + .primary,
+form:has(.signer-row[data-only]) :is(.sheet-input, .pick-source, kbd) {
+  display: none;
+}
+@media (max-width: 719px) {
+  html[data-signed-on='paper'] .home-desk {
+    --below-paper: calc(var(--phone-navigation) + var(--shape-height, 0px) + 14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-desk::before {
+    transition: none;
+  }
+}

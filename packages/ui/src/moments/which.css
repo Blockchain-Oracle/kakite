@@ -119,6 +119,31 @@
   margin: -5px;
 }
 
+/* A letter, the way a sheet of paper lies there. */
+.a-letter {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  width: 44px;
+  height: 56px;
+  padding: 11px 8px 0;
+  border-radius: 5px;
+  background: #fcfdfb;
+}
+.a-letter i {
+  height: 2.5px;
+  border-radius: 2px;
+  background: #b9c2c0;
+}
+.a-letter i:first-child {
+  width: 55%;
+  height: 4px;
+  background: #12191a;
+}
+.a-letter i:last-child {
+  width: 70%;
+}
+
 /* Three answers side by side need more room than a page's shape has by itself. */
 .shape:has(.which-one) {
   --shape-width: min(430px, 100vw - 16px);

@@ -115,15 +115,6 @@
 }
 
 /* beside the call: small, because the faces and the slides are what they're there for */
-.signer[data-call] {
-  --wide: 290px;
-}
-.signer[data-call][data-size='small'] {
-  --wide: 230px;
-}
-.signer[data-call][data-size='big'] {
-  --wide: 420px;
-}
 .call-says {
   color-scheme: dark;
   display: grid;
@@ -140,15 +131,6 @@
   color: var(--quiet);
 }
 
-/* They want signs and not both, so what's written waits until this is over. This window is made as wide as the signer first. */
 .signer {
   --shape-from-edge: 18px;
-}
-@media (max-width: 760px) {
-  .signer {
-    visibility: hidden;
-  }
-}
-[data-signer='alone'] .lid .card:has(> .answer):not(:has([data-asks])) {
-  display: none;
 }

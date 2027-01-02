@@ -1,9 +1,12 @@
-// "Sign it to me", and what Kakite says itself. As long as one of these stands somewhere, "sign this to me" is about its words.
+// “Sign it to me”, and what Kakite says itself. As long as one of these stands somewhere, "sign this to me" is about its words.
 import { use, useEffect, useEffectEvent } from 'react'
-import { type Mine } from '../engine/signer.ts'
+import { createPortal } from 'react-dom'
 import { Button } from '../parts/button.tsx'
+import { useIsNotch } from '../parts/which-window.tsx'
 import { useEngine } from '../use/provider.tsx'
-import { SignsContext } from '../use/signer.ts'
+import { SignsContext, useSignsHere } from '../use/signer.ts'
+import { useSignerRoom } from '../use/signer-places.ts'
+import { useSlots } from '../use/slots.ts'
 
 /** As long as it's there, "sign this to me" is about these words. `isExact`: there's something to decide, so nothing of it is left out. */
 export function SignIt({
@@ -11,7 +14,7 @@ export function SignIt({
   isOnPage = false,
   isExact = isOnPage,
   isOld = false,
-  mine,
+  isMine = false,
   byRequest = false,
 }: {
   words: string
@@ -19,29 +22,58 @@ export function SignIt({
   /** Not in the black shape. */ isOnPage?: boolean
   isExact?: boolean
   /** There's something newer that "this" means. */ isOld?: boolean
-  mine?: Mine
+  /** Their own words, before they go. */ isMine?: boolean
 }) {
   const { signTo, means } = use(SignsContext),
-    isMine = Boolean(mine),
-    { id, to, sends, isFixed } = mine ?? {}
+    { acts } = useSignerRoom(),
+    isSigned = useSignsHere()?.of === words,
+    isNotch = useIsNotch(),
+    /** A card at the notch is narrow. There they stand under it. */ hasRoom = !byRequest || (isOnPage && !isNotch)
   useEffect(
     () =>
       isOld
         ? undefined
         : means({
             words,
-            ...(isMine
-              ? { how: { mine: { id, to, sends, isFixed } } }
-              : isExact && !isOnPage && { how: { whole: true } }),
+            ...(isMine ? { how: { isMine } } : isExact && !isOnPage && { how: { whole: true } }),
           }),
-    [means, words, isMine, id, to, sends, isFixed, isExact, isOnPage, isOld],
+    [means, words, isMine, isExact, isOnPage, isOld],
   )
+  // Stop, and then Again with the others, stand where it was pressed.
+  if (isSigned && hasRoom)
+    return (
+      <span ref={acts} className="signer-acts" data-look={!isOnPage ? 'pills' : byRequest ? 'beside' : undefined} />
+    )
   if (byRequest) return null
-  const sign = () => void signTo(words, { isPressed: true, mine, whole: isExact || isMine })
+  const sign = () => void signTo(words, { isPressed: true, isMine, whole: isExact || isMine })
   return isOnPage ? (
     <Button look="plain" onClick={sign}>
       Sign it to me
     </Button>
+  ) : (
+    <button type="button" className="dark" onClick={sign}>
+      Sign it to me
+    </button>
+  )
+}
+
+/** They asked for a letter to be signed, so they can have that again. On paper it stands in the row to sign on. */
+export function SignItAgain({ words }: { words: string }) {
+  const { signTo } = use(SignsContext),
+    { starts } = useSlots()
+  const isSigned = useSignsHere()?.of === words
+  // Stop takes its place, and after it Again. In a paper's last row that's for the row itself to say.
+  if (isSigned && !starts) return null
+  const sign = () => void signTo(words, { isPressed: true })
+  return starts ? (
+    createPortal(
+      <span className="told-acts signs-again">
+        <Button look="main" onClick={sign}>
+          Sign it to me
+        </Button>
+      </span>,
+      starts,
+    )
   ) : (
     <button type="button" className="dark" onClick={sign}>
       Sign it to me

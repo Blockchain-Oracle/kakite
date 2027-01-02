@@ -9,7 +9,7 @@ import { useAudience } from '@kakite/ui/look/audience'
 import { askForYes } from '@kakite/ui/use/may-i'
 import { useWhenLeft } from '@kakite/ui/use/me'
 import { useEngine } from '@kakite/ui/use/provider'
-import { CHANGED, useMeant, useSigns, useWaitsForHands } from '@kakite/ui/use/signer'
+import { useMeant, useSigns, useWaitsForHands } from '@kakite/ui/use/signer'
 import { useKind } from '@kakite/ui/use/things'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Tells, Where } from '../../contract.ts'
@@ -30,8 +30,8 @@ import { useTake } from './use-take.ts'
 import { useTellsMac } from './use-tells-mac.ts'
 import { useVersions } from './use-versions.ts'
 
-const SELECTION_END_MS = 6_000,
-  SHORT_END_MS = 7_000,
+/** They stopped what they had selected, and may want to say something to it. */
+const STOPPED_MS = 6_000,
   COPIED_MS = 2_000,
   WHY_OFF_MS = 5_200
 
@@ -130,13 +130,18 @@ export function useOver() {
   }
   const { isAt } = useWaitsForHands(signs)
   const inKakite = useInKakite(Boolean(camera), () => closeCamera())
-  const closes = useEffectEvent(() => closeCamera())
-  const short = signs.shown?.is === 'short'
+  const closes = useEffectEvent(() => closeCamera()),
+    isSigned = Boolean(signs.shown)
   useEffect(() => {
-    if (!readingSelection || isAt || isThinking) return
-    const timer = setTimeout(closes, short ? SHORT_END_MS : SELECTION_END_MS)
+    if (!readingSelection || isSigned || isThinking) return
+    const timer = setTimeout(closes, STOPPED_MS)
     return () => clearTimeout(timer)
-  }, [readingSelection, isAt, isThinking, short])
+  }, [readingSelection, isSigned, isThinking])
+  /** “Again” and the others have gone by themselves. The camera was only there for that. */
+  const endsSigning = () => {
+    signs.close()
+    if (readingSelection && !isThinking) closeCamera()
+  }
   /** What they selected was signed to them. If it's a message, the answers to it come now. */
   const wasAtRef = useRef(false)
   const isRead = useEffectEvent(() => {
@@ -146,13 +151,6 @@ export function useOver() {
     if (!isAt) isRead()
     wasAtRef.current = isAt
   }, [isAt])
-  /** The same as signing "send", and only for what they've just seen signed. */
-  const sendMine = (its: string, id: string | undefined) => {
-    const it = meant()
-    if (it?.words === its && it.how?.mine?.id === id) void take('Send', { typed: true })
-    else line(CHANGED)
-  }
-
   /** What was waiting goes in: where they say, or in the place of the old words. */
   const putWaiting = (target?: string) => {
     if (now.is !== 'waits') return
@@ -216,10 +214,8 @@ export function useOver() {
     }
     if (looksItselfRef.current) stopsLooking()
     toFront.holdOn(true)
-    if (readingSelection) {
-      signs.close()
-      reading(false)
-    } else signs.holdOn()
+    signs.holdOn()
+    if (readingSelection) reading(false)
     let where: Where | undefined
     const ready = mac
       .ask('here', true)
@@ -292,7 +288,7 @@ export function useOver() {
         inserted.clear()
         begins({ discarded: false, selected: read, peek: Boolean(peek), offered })
         reading(read)
-        if (selected && read) void signs.signTo(selected.words, { isPressed: true })
+        if (selected && read) void signs.signTo(selected.words, { isPressed: true, lies: 'selected' })
         // A question or a card hangs there: it stays in sight, and what they sign may be for that.
         const under = now.is === 'says' ? now : now.is === 'signing' && now.under?.is === 'says' ? now.under : undefined
         show(under ? { is: 'signing', stays: true, under } : { is: 'signing', stays: false })
@@ -468,7 +464,7 @@ export function useOver() {
     },
     signs,
     means,
-    sendMine,
+    endsSigning,
     stay,
     setEditingLink,
     reviewLink,

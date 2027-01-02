@@ -290,15 +290,15 @@
   padding-inline: 26px;
 }
 /* With the answers there to press, whoever wants other words signs them. */
-.paper-answer + form:has(.sheet-starts:not(:empty)) {
+.paper-answer + form:has(.sheet-starts:not(:empty, :has(.signs-again))) {
   gap: 10px;
   border-top: 0;
   padding-top: 0;
 }
-.sheet-starts:not(:empty) ~ .sheet-input {
+.sheet-starts:not(:empty, :has(.signs-again)) ~ .sheet-input {
   display: none;
 }
-.sheet-starts:not(:empty) ~ .sheet-actions {
+.sheet-starts:not(:empty, :has(.signs-again)) ~ .sheet-actions {
   flex: 1;
 }
 .paper-answer + form > .sheet-starts:not(:empty) ~ .primary {

@@ -7,7 +7,10 @@ type InFront = {
   file?:
     | { name: string; asked: string; /** It came from there, and wasn't made here. */ outOf?: string | undefined }
     | undefined
-  /** A talk they read, by its name. */ reads?: { name: string } | 'not-kept' | undefined
+  /** A talk they read, by its name. Or a letter, by how they asked for it. */ reads?:
+    | { name: string; isLetter?: true }
+    | 'not-kept'
+    | undefined
   /** Something they look at and haven't answered yet: how they asked for it, and what it is. */ lies?:
     | Before
     | undefined
@@ -32,6 +35,11 @@ export function doingNow({ file, reads, lies, job, did }: InFront): Before | und
     return {
       asked: 'What did they say?',
       said: 'A talk of theirs has just ended. They haven’t said yet if its words are kept, so you can’t read them. If they ask about it, tell them: press “Keep them” first, then ask me.',
+    }
+  if (reads?.isLetter)
+    return {
+      asked: reads.name,
+      said: 'Showed them that email. It’s in front of them now, and they can ask about it. Nobody reads an answer to it.',
     }
   if (reads)
     return {

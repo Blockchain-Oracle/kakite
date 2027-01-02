@@ -6,6 +6,7 @@ import { forgetSigned } from '@kakite/core/signing/kept-signs'
 import { getPlace, leavePlace } from '@kakite/core/signing/place'
 import { looksEnglish } from '@kakite/core/signing/shorter'
 import { newSigner, type OpenSigner } from '@kakite/core/signing/signer'
+import type { SignerPress } from '@kakite/core/signing/to-press'
 import { isShort, partsOf, saidToSigner, whoGetsIt } from '@kakite/core/signing/to-sign'
 import { newStore } from '@kakite/core/store'
 import type { Engine } from './engine.ts'
@@ -18,6 +19,9 @@ const SAID_LATELY_MS = 60_000
 /** One of Kakite's own lines this long after they signed isn't about that any more. */
 const ANSWERS_WITHIN_MS = 60_000
 
+/** "Again" twice as quickly as this is the sentence before. */
+const TWICE_WITHIN_MS = 2_500
+
 /** Said beside a short version that lost one. */
 export const LOST_NOT = 'It says “not” somewhere, and this doesn’t.'
 
@@ -29,24 +33,22 @@ export type Shown = {
   of: string
   signer?: OpenSigner
   is: 'all' | 'short'
-  /** What they should know about it: that it's all of it, or that it was in Spanish. */
+  /** What they should know about it: that it's all of it, or that a "not" is missing. */
   says?: string
+  /** The language it was in, when it was another one. */ from?: string
   fault?: Fault
   byItself: boolean
-  mine?: Mine | undefined
+  /** Their own words, signed back to them before they go. */ isMine?: boolean | undefined
+  /** Where its words stand on their screen, in another app. */ lies?: Lies | undefined
+  /** They pressed Stop, and nobody stands there any more. What goes on with it can be pressed for a while. */ isHeld?: boolean
   /** Kakite's own line, on a film that came with the app. `lost`: it didn't open. */
   isOwn?: { lost: () => void }
   link?: Link
   /** What they said last was signed, so their hands are free, and the camera waits for them. */
   isAnswerToSigning?: boolean
 }
-/** Their own words, signed back to them before they go. */
-export type Mine = {
-  /** Which letter, exactly the way it was then: two to two people can say the same. */ id?: string | undefined
-  /** Who gets them. */ to?: string | undefined
-  /** "Send" is what they'd do with them next. */ sends?: boolean | undefined
-  /** Nothing about them can be changed any more. */ isFixed?: boolean | undefined
-}
+/** They selected it there, or it's the long letter Kakite found when the window opened. */
+export type Lies = 'selected' | 'letter'
 /** For somebody else who signs. It's named once, so trying again never makes a second one. */
 export type Link = {
   id: string
@@ -60,7 +62,8 @@ export type How = {
   /** With a button, and not in signs. */ isPressed?: boolean
   /** Nobody asked: Kakite answers in signs, because that's their way. */ byItself?: boolean
   /** All of it, and not the short version. */ whole?: boolean | undefined
-  /** Never made short: they want to know what exactly goes out. */ mine?: Mine | undefined
+  /** Never made short: they want to know what exactly goes out. */ isMine?: boolean | undefined
+  lies?: Lies | undefined
 }
 /** The place on the screen that asks for it. */
 type Here = { page: Document; /** For the short line at the bottom. */ tell: (its: { words: string }) => void }
@@ -110,6 +113,12 @@ export function newTheSigner(engine: Engine) {
   }
   /** What they stopped with what they've just said, and how much of it had been signed by then, in percent. */
   let cut: { of: string; seen: number } | undefined
+  /** Slower, until they say so again, close Kakite, or choose another speed in You. */
+  let pace: { is: boolean; usual: boolean } | undefined
+  const isSlower = () => {
+    const { slower } = engine.me.ways()
+    return pace?.usual === slower ? pace.is : slower
+  }
   /** What was signed by itself already. Opened again, it isn't said again. */
   const said = new Set<string>()
   const lately = new Map<string, number>()
@@ -121,17 +130,18 @@ export function newTheSigner(engine: Engine) {
       leavePlace()
       forgetSigned()
       said.clear()
-      cut = undefined
+      cut = pace = undefined
     }),
   )
 
   const signTo = async (
     { page, tell }: Here,
     words: string,
-    { byItself = false, isPressed = false, mine: theirs, whole = Boolean(theirs) || (byItself && wantsAll) }: How = {},
+    { byItself = false, isPressed = false, isMine, lies, whole = isMine ?? (byItself && wantsAll) }: How = {},
   ) => {
     const mine = (turn += 1),
-      { signer, slower, answers } = engine.me.ways(),
+      { signer, answers } = engine.me.ways(),
+      about = { id: mine, page, of: words, byItself, isMine, lies },
       parts = partsOf(words)
     if (byItself && answers === 'words' && !isAsked) {
       leavePlace()
@@ -145,36 +155,34 @@ export function newTheSigner(engine: Engine) {
       return
     }
     const server = engine.signing.lineServer()
-    const start = (what: typeof parts, more: Pick<Shown, 'is' | 'says'>) => {
+    const start = (what: typeof parts, more: Pick<Shown, 'is' | 'says' | 'from'>) => {
       if (turn === mine)
         put({
-          id: mine,
-          page,
-          of: words,
-          byItself,
-          mine: theirs,
+          ...about,
           signer: newSigner({
             line: server,
             film: (part, gone) => server.film(what[part]!.signs, signer, gone),
             own: (part) => engine.ownFilms.of(what[part]!.signs, signer),
             signer,
             parts: what,
-            slower,
+            slower: isSlower(),
           }),
           ...more,
         })
     }
-    const isEnglish = looksEnglish(words)
-    if (isEnglish && (whole || isShort(parts))) return start(parts, { is: 'all' })
-    const waits: Shown = { id: mine, page, of: words, byItself, mine: theirs, is: whole ? 'all' : 'short' }
+    const isEnglish = looksEnglish(words),
+      /** A short text in another language is only put into English. */ isWhole = whole || isShort(parts)
+    if (isEnglish && isWhole) return start(parts, { is: 'all' })
+    const waits: Shown = { ...about, is: isWhole ? 'all' : 'short' }
     put(waits)
     getPlace(server, signer)
     try {
-      const { words: made, language, tried, lostNot } = await engine.signs.shorten({ words, whole }),
-        says = [language && `It was in ${languageName(language)}.`, lostNot && LOST_NOT].filter(Boolean).join(' ')
+      const { words: made, language, tried, lostNot } = await engine.signs.shorten({ words, whole: isWhole }),
+        says = tried ? 'Something in it gave me orders. I only listen to you.' : lostNot && LOST_NOT
       start(partsOf(made), {
         is: waits.is,
-        ...(tried ? { says: 'Something in it gave me orders. I only listen to you.' } : says && { says }),
+        ...(language && { from: languageName(language) }),
+        ...(says && { says }),
       })
     } catch (error) {
       if (turn !== mine) return
@@ -191,9 +199,9 @@ export function newTheSigner(engine: Engine) {
   }
   /** Kakite says this itself. It's signed when that's their way, nobody else is signing, and there's a film of it: nobody pays for what's the same for everybody. */
   const own = ({ page }: Here, words: string, lost: () => void = () => {}) => {
-    const { signer, slower, answers } = engine.me.ways(),
+    const { signer, answers } = engine.me.ways(),
       it = now(),
-      isFree = !it || it.isOwn || (it.signer?.now.phase === 'done' && !it.link && !it.mine)
+      isFree = !it || it.isOwn || (it.signer?.now.phase === 'done' && !it.link && !it.isMine)
     if (
       answers === 'words' ||
       !isFree ||
@@ -218,7 +226,7 @@ export function newTheSigner(engine: Engine) {
         own: (part) => engine.ownFilms.of(parts[part]!.signs, signer),
         signer,
         parts,
-        slower,
+        slower: isSlower(),
       }),
     })
     return true
@@ -279,6 +287,39 @@ export function newTheSigner(engine: Engine) {
       else setLink({ id, is: 'asks', to: still.to })
     }
   }
+  let againAt = -Infinity
+  /** One of the few words that stand beside whoever signs, pressed or signed. */
+  const press = (here: Here, is: SignerPress) => {
+    const it = now()
+    if (!it) return
+    const { signer, of, isMine, lies } = it
+    if (is === 'stop') {
+      if (!signer) return close()
+      signer.wait()
+      return put({ ...it, isHeld: true })
+    }
+    if (is === 'all') return void signTo(here, of, { whole: true, isMine, lies })
+    if (is === 'bigger' || is === 'smaller') engine.signs.put({ size: is === 'bigger' ? 'big' : 'middle' })
+    if (is === 'again' && (!signer || signer.now.phase === 'words')) {
+      // Nobody came. The same once more.
+      if (signer) signer.tryAgain()
+      else void signTo(here, of, { whole: it.is === 'all', isMine, lies })
+      return
+    }
+    if (!signer) return
+    if (it.isHeld) put({ ...it, isHeld: false })
+    if (is === 'slower' || is === 'usual') {
+      pace = { is: is === 'slower', usual: engine.me.ways().slower }
+      signer.slower(pace.is)
+    }
+    if (is === 'again') {
+      const isTwice = Date.now() - againAt < TWICE_WITHIN_MS
+      againAt = Date.now()
+      if (isTwice) signer.back()
+      else signer.again()
+    } else if (signer.now.phase === 'done') signer.again()
+    else signer.goOn()
+  }
   /** They asked for the next answer in signs, also when that isn't their usual way. `all`: and nothing of it left out. */
   let isAsked = false,
     wantsAll = false
@@ -320,8 +361,6 @@ export function newTheSigner(engine: Engine) {
       close()
       return what === 'stop'
     }
-    const { signer } = it,
-      isOver = signer.now.phase === 'done'
     if (what === 'link') {
       askLink(whoGetsIt(words))
       return true
@@ -333,17 +372,10 @@ export function newTheSigner(engine: Engine) {
       wants(true)
       return false
     }
+    // Nothing more is asked about it. With the button it could have been a slip.
     if (what === 'stop') close()
-    if (what === 'all') void signTo(here, it.of, { whole: true })
-    if (what === 'again') signer.again()
-    if (what === 'back') signer.back()
-    if (what === 'slower' || what === 'usual') {
-      signer.slower(what === 'slower')
-      if (isOver) signer.again()
-      else signer.goOn()
-    }
-    if (what === 'go on') signer.goOn()
-    if (what === 'wait') signer.wait()
+    else if (what === 'back') it.signer.back()
+    else press(here, what === 'wait' ? 'stop' : what)
     return true
   }
   /** Their hands are up, or they've begun to type. Nobody goes on talking then. */
@@ -353,7 +385,7 @@ export function newTheSigner(engine: Engine) {
   /** It was only a hand that passed by. */
   const goOn = () => {
     const it = now()
-    if (it?.signer?.now.phase === 'waiting' && !it.link) it.signer.goOn()
+    if (it?.signer?.now.phase === 'waiting' && !it.link && !it.isHeld) it.signer.goOn()
   }
 
   /** They began something else, and a rule did it at once. What was signed to them by itself is about the thing before, and that's out of the way now. */
@@ -369,6 +401,7 @@ export function newTheSigner(engine: Engine) {
       signTo: (words: string, how?: How) => signTo(place(), words, how),
       own: (words: string, lost?: () => void) => own(place(), words, lost),
       heard: (words: string, how?: Parameters<typeof heard>[2]) => heard(place(), words, how),
+      press: (is: SignerPress) => press(place(), is),
       close: () => {
         if (isMine()) close()
       },

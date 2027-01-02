@@ -13,8 +13,8 @@ const FOLLOWS_EVERY_MS = 400,
 type Marks = {
   how: HeldHow
   where: () => Promise<Box[] | null>
-  going?: Leaving
-  /** Which number each of them has. */ numbers?: () => number[]
+  /** What else there is to know about them, once it's known where they are. */
+  more?: () => Partial<Leaving> & { numbers?: number[]; strong?: Box[] }
 }
 let marks: Marks | undefined,
   /** What Kakite asks about by itself. Something of their own goes before it, and it's there again afterwards. */
@@ -30,21 +30,25 @@ async function begin(next: Marks | undefined) {
 }
 async function again() {
   last = ''
-  const isSeen = await follow()
+  const lines = await follow()
   if (its()) void hearScrolls(true)
-  return isSeen
+  return lines
 }
+const isSeen = async (next: Marks | undefined) => Boolean((await begin(next)).length)
 export const mark = (how: HeldHow | null, part?: string) =>
-  begin(
+  isSeen(
     how
       ? { how, where: () => linesOf(how === 'new' || how === 'asks' ? 'ours' : 'held', part ? { part } : {}) }
       : undefined,
   )
 /** Says whether they can be seen there. Some apps don't know where their own lines are. */
 export const leaves = (id: string, going: Leaving | null) =>
-  begin(going ? { how: 'leaves', where: () => linesOf('goes', { id }), going } : undefined)
+  isSeen(going ? { how: 'leaves', where: () => linesOf('goes', { id }), more: () => going } : undefined)
+/** The last long letter Kakite asked about. They may have said yes to having it signed. */
+let letter: { spots: readonly Spot[]; list: number } | undefined
 /** The line under "Saturday at 7", for as long as Kakite asks about it. `list`: which look found it. */
-export function under(spots: readonly Spot[] | undefined, list = 0) {
+export function under(spots: readonly Spot[] | undefined, list = 0, reads?: readonly Spot[]) {
+  if (spots) letter = reads && { spots: reads, list }
   // What's theirs in a form stays until it's filled in.
   if (asked ? asked.how === 'yours' : !spots) return
   asked = spots && {
@@ -52,6 +56,47 @@ export function under(spots: readonly Spot[] | undefined, list = 0) {
     where: () => linesOfSpots(spots.map((spot) => ({ ...spot, list }))),
   }
   void again()
+}
+
+const linesIn = ({ spots, list }: NonNullable<typeof letter>) => linesOfSpots(spots.map((spot) => ({ ...spot, list })))
+/** Round all of them. */
+function around(lines: Box[]): Box | null {
+  if (!lines.length) return null
+  const left = Math.min(...lines.map(([x]) => x)),
+    top = Math.min(...lines.map(([, y]) => y))
+  return [
+    left,
+    top,
+    Math.max(...lines.map(([x, , w]) => x + w)) - left,
+    Math.max(...lines.map(([, y, , h]) => y + h)) - top,
+  ]
+}
+/** Somebody signs words of another app to them. `part`: the sentence they're at. Gives back where all of it stands, and if that sentence could be found there. */
+export async function signs(what: 'selected' | 'letter' | null, part?: string) {
+  if (!what) {
+    if (marks?.how === 'signs') await begin(undefined)
+    return null
+  }
+  const read = letter,
+    all = () => (what === 'selected' ? linesOf('held') : read ? linesIn(read) : Promise.resolve(null)),
+    linesOfPart = (words: string) => {
+      if (what === 'selected') return linesOf('held', { part: words })
+      const one = read?.spots.find((spot) => spot.words?.includes(words))
+      return read && one ? linesIn({ ...read, spots: [{ piece: one.piece, words }] }) : Promise.resolve(null)
+    }
+  let strong: Box[] = []
+  const box = around(
+    await begin({
+      how: 'signs',
+      more: () => ({ strong }),
+      async where() {
+        const lines = await all()
+        strong = (lines?.length && part && (await linesOfPart(part))) || []
+        return lines
+      },
+    }),
+  )
+  return box && { box, isMarked: !part || strong.length > 0 }
 }
 
 let isLeft: LeftToThem = { is: 'gone' }
@@ -70,7 +115,7 @@ export async function yours(groups: number[][], list: number) {
   } else
     asked = {
       how: 'yours',
-      numbers: () => numbers,
+      more: () => ({ numbers }),
       async where() {
         const now = await yoursNow(),
           empty = now?.boxes.flatMap(({ isEmpty, at }, i) => (isEmpty ? [{ at, number: i + 1 }] : [])) ?? [],
@@ -83,23 +128,21 @@ export async function yours(groups: number[][], list: number) {
   void again()
 }
 
-async function follow(): Promise<boolean> {
+async function follow(): Promise<Box[]> {
   clearTimeout(soon)
   const mine = its()
   if (!mine) {
     void glass.holds(undefined)
-    return false
+    return []
   }
-  const { how, where, going, numbers } = mine,
-    lines = await where().catch(() => null)
-  if (mine !== its()) return false
-  const now = JSON.stringify([lines, numbers?.()]),
-    isSeen = Boolean(lines?.length)
-  if (now !== last)
-    void glass.holds(lines?.length ? { how, lines, ...going, ...(numbers && { numbers: numbers() }) } : undefined)
+  const { how, where, more } = mine,
+    lines = (await where().catch(() => null)) ?? []
+  if (mine !== its()) return []
+  const now = JSON.stringify([lines, more?.()])
+  if (now !== last) void glass.holds(lines.length ? { how, lines, ...more?.() } : undefined)
   last = now
   soon = setTimeout(() => void follow(), FOLLOWS_EVERY_MS)
-  return isSeen
+  return lines
 }
 
 /** A mark that stays where the words were a moment ago would be on others. */

@@ -7,6 +7,11 @@ export const TOP = { width: 185, height: 32 }
 const KEY = { code: 49, with: 2048, says: ['⌥', 'Space'] }
 const nothing = { apps: [], alternatives: [], ways: { away: [] } }
 
+declare global {
+  interface Window {
+    signsBehind?: Asked['signs']
+  }
+}
 /** Heard by the pretend app behind the notch. */
 export type AskedOfMac = { name: string; with_: unknown[]; answer: unknown }
 const ok = () => {}
@@ -31,6 +36,8 @@ const TOLD: Partial<Asked> = {
   stopSaying: ok,
   wipe: ok,
   mark: () => true,
+  // Where a line stands, only the app behind the notch knows.
+  signs: (what, part) => window.parent.signsBehind?.(what, part) ?? null,
   touch: ok,
   fromLine: ok,
   passwordLeft: () => false,

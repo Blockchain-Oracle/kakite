@@ -5,6 +5,7 @@ import type { Said } from './call.ts'
 import type { Opens, SignerNow } from './signer-now.ts'
 import { TALK } from '../talk/numbers.ts'
 import { isInSight, whenSightChanges } from './in-sight.ts'
+import { newMoves } from './moves.ts'
 import { keepSign, signedHere } from './kept-signs.ts'
 import { SIGNER } from './numbers.ts'
 import { takePlace, type LineServer } from './place.ts'
@@ -24,6 +25,8 @@ const FILMS_HELP: FaultCode[] = ['places-taken', 'sign-speak-down']
 const LONGEST_STEP_MS = 100
 /** As far as a sentence can be that nobody knows the end of yet. */
 const ALMOST = 0.94
+/** The line moves a little while somebody is on their way. */
+const ON_THE_WAY = 0.22
 
 export type OpenSigner = ReturnType<typeof newSigner>
 export function newSigner({
@@ -40,7 +43,8 @@ export function newSigner({
   let now: SignerNow = { phase: 'coming', at: 0, slower, isThere: false, of: parts.length, isLate: false },
     isOver = false
   const hearing = new Set<() => void>(),
-    painter = newPainter()
+    painter = newPainter(),
+    moves = newMoves()
   const tell = (change: Partial<SignerNow>) => {
     if (isOver || Object.entries(change).every(([name, value]) => now[name as keyof SignerNow] === value)) return
     now = { ...now, ...change }
@@ -312,6 +316,7 @@ export function newSigner({
     const picture = reel.at(moment)
     if (picture) {
       painter.draw(picture)
+      moves.look(picture)
       picture.close()
       stalledAt = at
       tell({ isThere: true, phase: 'signing' })
@@ -380,6 +385,10 @@ export function newSigner({
           : secondsFor([parts[now.at]!]) * 1_000,
         is = lasts > 0 ? (moment - strip.startsAt) / lasts : 0
       return Math.max(0, Math.min(strip.isWhole ? 1 : ALMOST, is))
+    },
+    /** How much their hands move right now, from 0 to 1. */
+    get moves() {
+      return now.phase === 'signing' ? moves.now : now.phase === 'coming' ? ON_THE_WAY : 0
     },
     listen(hear: () => void) {
       hearing.add(hear)

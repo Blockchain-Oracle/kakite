@@ -82,7 +82,8 @@ function Its({
   if (thread)
     return (
       <TheirLetter
-        signs
+        // They pressed for it once, in the question that stood here.
+        signs="wrote"
         thread={thread}
         others={found}
         pick={() => {}}

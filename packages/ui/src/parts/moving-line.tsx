@@ -76,8 +76,10 @@ export function RoomLine({ talk, className }: { talk: Talk; className: string })
   )
 }
 
+/** From your camera there's a list that gets longer. From whoever signs to you it's how much they move right now, from 0 to 1. */
+export type Moves = { moves: Readonly<Turn['moves']> | number }
 /** The line under your picture: how much your hands really move. While it reads, a small steady wave. */
-export function Movement({ turn, reads = false }: { turn: { moves: Readonly<Turn['moves']> }; reads?: boolean }) {
+export function Movement({ turn, reads = false }: { turn: Moves; reads?: boolean }) {
   const path = useRef<SVGPathElement>(null)
   useEffect(() => {
     const wave = Array<number>(HANDS.points).fill(0)
@@ -85,14 +87,18 @@ export function Movement({ turn, reads = false }: { turn: { moves: Readonly<Turn
       seen = 0,
       quiet = 0
     return drawAgainAndAgain(path.current, () => {
-      const { moves } = turn
-      quiet = moves.length === seen ? quiet + 1 : 0
-      seen = moves.length
+      const { moves } = turn,
+        isList = typeof moves !== 'number',
+        long = isList ? moves.length : -1
+      quiet = isList && long === seen ? quiet + 1 : 0
+      seen = long
       const level = reads
           ? HANDS.whileReading
-          : quiet > HANDS.stillAfter
-            ? 0
-            : Math.min(1, (moves.at(-1) ?? 0) / HANDS.fullSpeed),
+          : !isList
+            ? moves
+            : quiet > HANDS.stillAfter
+              ? 0
+              : Math.min(1, (moves.at(-1) ?? 0) / HANDS.fullSpeed),
         before = wave.at(-1)!
       wave.push(before + (level - before) * HANDS.follows)
       wave.shift()

@@ -9,7 +9,7 @@ import { useNote } from '../use/note.ts'
 import { SignsContext } from '../use/signer.ts'
 import { Button } from '../parts/button.tsx'
 import { Choice } from '../parts/pick.tsx'
-import { Setting, SwitchSetting } from '../parts/switch.tsx'
+import { Setting } from '../parts/switch.tsx'
 import { useEngine } from '../use/provider.tsx'
 import { useWays } from '../use/me.ts'
 
@@ -70,12 +70,6 @@ export function SignerPart() {
       <Setting name="How I answer">
         <Choice name="How I answer" of={ANSWERS} now={ways.answers} change={(answers) => change({ answers })} />
       </Setting>
-      <SwitchSetting
-        name="Words under the signer"
-        why="Names, days and numbers can come out wrong in signs. The words are always right"
-        on={ways.beside}
-        change={(beside) => change({ beside })}
-      />
       <Setting name="How fast">
         <Choice
           name="How fast"
@@ -88,7 +82,7 @@ export function SignerPart() {
         <Choice name="How big" of={SIZES} now={stands.size} change={(size) => engine.signs.put({ size })} />
       </Setting>
       <div className="wide-only">
-        <Setting name="Where they stand" why="You can drag them anywhere">
+        <Setting name="Where they stand" why="You can drag them along the edge of the screen">
           <Choice
             name="Where they stand"
             of={isPut ? [...SIDES, PUT] : SIDES}

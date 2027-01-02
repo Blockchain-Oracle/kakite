@@ -2,12 +2,13 @@
 // first moment, with or without a picture. So there's one look for all of it: opening, watching, reading, and everything that goes wrong.
 import type { Seen } from '@kakite/core/signing/seen'
 import type { Side } from '@kakite/core/signing/watching'
-import type { Turn } from '@kakite/core/signing/turn'
 import { VideoOff, X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { use, type ReactNode } from 'react'
 import { useAudience } from '../look/audience.ts'
-import { Movement } from '../parts/moving-line.tsx'
+import { Movement, type Moves } from '../parts/moving-line.tsx'
+import { useIsNotch } from '../parts/which-window.tsx'
 import { useShown } from '../use/shown.ts'
+import { SignsContext, useIsSigned } from '../use/signer.ts'
 import type { CameraSize } from '../use/size.ts'
 
 /** The very picture that's sent, turned round like a mirror. */
@@ -23,7 +24,7 @@ export function Shown({ picture }: { picture: Seen }) {
 type Props = {
   picture?: Seen | undefined
   /** Without it there's no line: it can't see you. */
-  moves?: Pick<Turn, 'moves'> | undefined
+  moves?: Moves | undefined
   reads?: boolean
   size?: CameraSize | undefined
   /** What it says needs you, so it's big until it's gone. */
@@ -59,12 +60,17 @@ export function CameraFrame({
 }: Props) {
   // The others on a shared screen don't need to see you twice.
   const { sharing } = useAudience(),
-    small = !isTrouble && Boolean(sharing || size?.small)
+    /** Somebody signs to them: the line moves with those hands, and they're what there is to look at. */
+    signed = useIsSigned(),
+    { press } = use(SignsContext),
+    hasStop = useIsNotch() && Boolean(signed) && !isTrouble,
+    small = !isTrouble && Boolean(sharing || size?.small || hasStop)
   return (
     <div
       ref={size?.panel}
       className="watch-panel"
       data-size={small ? 'small' : 'big'}
+      data-signs={hasStop || undefined}
       data-unseen={moves ? undefined : ''}
       data-portrait={picture?.isTall ? '' : undefined}
       onPointerEnter={size?.enter}
@@ -82,7 +88,12 @@ export function CameraFrame({
             <VideoOff size={40} strokeWidth={1.8} aria-hidden />
           </span>
         )}
-        {moves && <Movement turn={moves} reads={reads} />}
+        {moves && <Movement turn={signed?.signer ?? moves} reads={reads && !signed} />}
+        {hasStop && (
+          <button type="button" className="stop-beside" onClick={() => press('stop')}>
+            Stop
+          </button>
+        )}
         {canMove && (
           <span className="sr" id="move-desk-camera">
             On a wide screen, drag along the top or use the arrow keys. Home centers the camera.

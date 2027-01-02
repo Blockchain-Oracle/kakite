@@ -1,11 +1,11 @@
 // What Kakite could do with what's in front of them: one line, and it goes by itself. A no has two ways to end it for good, and each of them can be taken back.
 // Only the words and the answers. When one may come, and what became of it, is decided in `core/now`.
-import { isToSign, offerSays, OFFERS_NOTHING, type Offered } from '@kakite/core/now/offered'
-import { LIMIT, type Offer as What } from '@kakite/core/now/offers'
+import { isToSign, marksTip, offerSays, OFFERS_NOTHING, type Asks, type Offered } from '@kakite/core/now/offered'
+import { LIMIT, MARKED, type Offer as What } from '@kakite/core/now/offers'
 import { FileText, Hand } from 'lucide-react'
 import { AppMark } from '../parts/app-mark.tsx'
 import { useEngine } from '../use/provider.tsx'
-import { undoes } from './line.tsx'
+import { Line, undoes } from './line.tsx'
 import { Question, type Answer } from './question.tsx'
 
 /** `rest`: it was left alone three times in a row, so it stops, and says so once. */
@@ -15,7 +15,7 @@ export const whatOf = (offered: Offered): What =>
 
 /** It goes by itself, and how long that takes can be seen. */
 const passes = (ms: number) => ({ goesIn: ms, leftMs: ms })
-const iconOf = (offered: Offered) => {
+const iconOf = (offered: Asks) => {
   const app = offered.kind === 'date' ? offered.calendar : offered.kind === 'typing' ? undefined : offered.app
   if (app) return { icon: <AppMark app={app} name="" small />, isOwnIcon: app === 'notes' }
   const Icon = offered.kind === 'letter' || offered.kind === 'form' ? FileText : Hand
@@ -31,7 +31,7 @@ export function Offer({
   to,
   gone,
 }: {
-  offered: Offered
+  offered: Asks
   is: OfferIs
   /** What they press for it on this computer. */ keys: readonly string[]
   /** They're seen already, so there's nothing to open first: they just sign. And then it doesn't go by itself either. */
@@ -132,9 +132,14 @@ export function Offer({
   )
 }
 
+/** They've marked something, and nothing asks them anything. It only says how it goes on. */
+export const MarksTip = ({ keys, gone }: { keys: string[]; gone: () => void }) => (
+  <Line says={marksTip(keys)} keys={keys} lasts={MARKED.staysMs} gone={gone} isBeside />
+)
+
 /** They've pressed it, and the camera is there. Nothing for notes and documents: whatever they sign there is written. */
 export function exampleOf(offered: Offered | undefined) {
-  const { what, isTheirs } = offered ? offerSays(offered) : {}
+  const { what, isTheirs } = offered && offered.kind !== 'marked' ? offerSays(offered) : {}
   return isTheirs ? (
     <span className="offer-example">
       <span>{what}</span>or anything else

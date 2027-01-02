@@ -1,4 +1,4 @@
-// Something passes by itself, but never from under their mouse, never while their hands are up, because what they sign may be the answer, never while they write in it, and not before they could have read it.
+// Something passes by itself, but never from under their mouse, never while their hands are up, because what they sign may be the answer, never while somebody signs to them, never while they write in it, and not before they could have read it.
 import { useFacts } from './now.ts'
 import { useEffect, useEffectEvent, type RefObject } from 'react'
 
@@ -17,8 +17,9 @@ const readsFor = (its: Element | null | undefined) =>
   Number(its?.querySelector('[data-reads-ms]')?.getAttribute('data-reads-ms') ?? 0)
 
 export function usePasses(ms: number | undefined, then: () => void, itsRef?: RefObject<Element | null>) {
-  const { hands, pointed } = useFacts(),
-    isHeld = pointed || hands === 'up',
+  const { hands, pointed, signing } = useFacts(),
+    /** Somebody signs to them, and they can only look at one thing. */
+    isHeld = pointed || hands === 'up' || Boolean(signing),
     pass = useEffectEvent(then),
     isBusy = useEffectEvent((since: number) => {
       const its = itsRef?.current,

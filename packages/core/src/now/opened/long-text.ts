@@ -6,7 +6,8 @@ import { givesSecret } from '../../memory/never.ts'
 import type { Spot } from './a-date.ts'
 import type { Message, Part } from './written.ts'
 
-export type LongText = { title: string; words: string; spots: Spot[] }
+/** `spots`: where the line goes that shows what it's about. `reads`: all of it, paragraph by paragraph. */
+export type LongText = { title: string; words: string; spots: Spot[]; reads: Spot[] }
 
 /** A guess. A letter about somebody's rent has 96, and that's the kind you'd want signed. */
 const LONG = 90,
@@ -57,7 +58,12 @@ export function longTextIn(
     // It goes on, and nobody knows for how long.
     if (isCut && !pieces.slice(whole.at(-1)!.piece + 1).some((one) => one.words.trim())) return undefined
     if (givesSecret(words) || withoutCodes(words) !== words) return undefined
-    return { title: name.slice(0, LONGEST_TITLE), words, spots: over ? [{ piece: over.piece }] : [] }
+    return {
+      title: name.slice(0, LONGEST_TITLE),
+      words,
+      spots: over ? [{ piece: over.piece }] : [],
+      reads: whole.map((one) => ({ piece: one.piece, words: one.words })),
+    }
   }
   return undefined
 }

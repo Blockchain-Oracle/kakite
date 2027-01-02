@@ -449,12 +449,7 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
               </Button>
             )}
             {!isElsewhere && !dispute && tone.buttons((way) => void sayIt(way), busy)}
-            <SignIt
-              words={asCard(card)}
-              isOnPage
-              byRequest
-              mine={{ id: `${id} ${print}`, sends: isSend(card) && !gap, isFixed: fixed }}
-            />
+            <SignIt words={asCard(card)} isOnPage byRequest isMine />
             {!isElsewhere && tone.arrow(sayItAsBefore, busy)}
             {forGood ? (
               <Button look="plain" disabled={does.busy} onClick={() => void does.drop(card)}>

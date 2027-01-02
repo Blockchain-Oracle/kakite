@@ -73,7 +73,7 @@ function opensTheWindow(made: BrowserWindow) {
 }
 
 async function topOf({ id, bounds, workArea }: Display, far: number): Promise<Top> {
-  const its = stands ? { aside: middleOf(bounds) + far - middleOf(workArea) } : {}
+  const its = stands ? { aside: middleOf(bounds) + far - middleOf(stands === 'call' ? workArea : bounds) } : {}
   // Beside the camera there's only the edge of the screen to hang from.
   if (far) return { width: 0, height: 0, ...its }
   const housing = (await housings().catch(() => [])).find((one) => one.screen === id)
@@ -138,7 +138,10 @@ export const itsDisplay = () => (its ??= screen.getDisplayNearestPoint(screen.ge
 
 /** What needs more of the screen than the shape: a timer that has ended, and somebody who signs to them. */
 let rings = false,
-  stands = false
+  /** `call`: beside the call, and the Dock stays free. `mine`: on the lower edge of the screen, in front of it. */ stands:
+    | 'call'
+    | 'mine'
+    | undefined
 /** All of the screen they're on. Then it goes back to where it was. */
 export async function ring(is: boolean, keys = false) {
   if (is === rings || !over) return
@@ -151,8 +154,8 @@ export async function ring(is: boolean, keys = false) {
   setTouch(is)
   if (keys) setTyping(is)
 }
-/** All of the screen above the Dock, so they can be put anywhere on it. */
-export async function stand(is: boolean): Promise<Top> {
+/** So much of the screen that they can be put anywhere on it. */
+export async function stand(is: typeof stands): Promise<Top> {
   stands = is
   aside = put(aside)
   return topOf(itsDisplay(), aside)
@@ -160,13 +163,16 @@ export async function stand(is: boolean): Promise<Top> {
 /** This far from the middle of the screen it's on, and never over its side. Says how far it became. */
 function put(wanted: number, isSlow = false) {
   const {
+      bounds,
       bounds: { x, y, width },
       workArea,
     } = itsDisplay(),
     most = Math.max(0, width / 2 - HALF_OF_IT),
     far = Math.round(Math.min(most, Math.max(-most, wanted)))
   if (rings) return far
-  if (stands) over?.setBounds({ x: workArea.x, y, width: workArea.width, height: workArea.y + workArea.height - y })
+  if (stands === 'mine') over?.setBounds(bounds)
+  else if (stands)
+    over?.setBounds({ x: workArea.x, y, width: workArea.width, height: workArea.y + workArea.height - y })
   else over?.setBounds({ x: Math.round(x + (width - ROOM.width) / 2) + far, y, ...ROOM }, isSlow)
   return far
 }

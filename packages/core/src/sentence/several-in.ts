@@ -17,6 +17,7 @@ const ALONE: ReadonlySet<DeedName> = new Set([
   'lookout',
   'put_away',
   'attached',
+  'letter',
   'answer',
   'code',
   'fill_in',

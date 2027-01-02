@@ -87,7 +87,7 @@ const canTry = ({ way }: Orders[number]) => {
 const looksIn = (all: Orders | undefined) => {
   const [only, ...more] = all ?? []
   return only?.way.is === 'deed' &&
-    ['inbox', 'day', 'times', 'lookout', 'put_away', 'attached', 'answer', 'code', 'fill_in'].includes(
+    ['inbox', 'day', 'times', 'lookout', 'put_away', 'attached', 'letter', 'answer', 'code', 'fill_in'].includes(
       only.way.it.deed,
     ) &&
     !more.length
@@ -169,6 +169,13 @@ export function newDoes(engine: Engine) {
       const whose = whoseAre(from, (await everything()).filter(isKind('person')))
       if (whose) place.shows.papers(engine.papers.look(whose.of, kind, where, { by: whose.by, said: from }), words)
       else void asks(words, place)
+    },
+    async letter({ from, newest, signs, in: where }: With<'letter'>, words, place) {
+      if (typeof where === 'string') return needs('I can’t read your email yet.', where, place)
+      const whose = whoseAre(from, (await everything()).filter(isKind('person')))
+      if (!whose) return void asks(words, place)
+      const by = whose.by ?? from.replace(/[’']s?$/, '')
+      place.shows.letter(engine.inbox.from(whose.of, where, { by, newest, signs }), words)
     },
     async answer({ to, offers, in: where }: With<'answer'>, words, place) {
       const whose = withWhom(to, (await everything()).filter(isKind('person'))),

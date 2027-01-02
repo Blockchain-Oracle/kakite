@@ -1,0 +1,125 @@
+/* Somebody signs a call, or what plays in another app: cut out, with what's said under them in Kakite's black. */
+.signer {
+  --wide: 290px;
+  position: fixed;
+  z-index: 8;
+  right: clamp(0px, var(--right, var(--shape-from-edge)), calc(100vw - var(--wide)));
+  bottom: clamp(0px, var(--bottom, 18px), calc(100dvh - 160px));
+  width: min(var(--wide), calc(100vw - 24px));
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.signer[data-side='left'] {
+  left: var(--shape-from-edge);
+  right: auto;
+}
+.signer[data-size='small'] {
+  --wide: 230px;
+}
+.signer[data-size='big'] {
+  --wide: 420px;
+}
+.signer[data-moves] {
+  cursor: grabbing;
+}
+.stands canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.signer:not([data-there]) .stands {
+  display: none;
+}
+.under {
+  position: relative;
+  padding: 14px 18px 16px;
+  border-radius: 24px;
+  background: var(--black);
+  color: var(--on-black);
+  box-shadow: 0 0 0 1px var(--black-edge);
+}
+.under p {
+  padding-right: 34px;
+  font-size: 20px;
+  font-weight: 540;
+  line-height: 1.38;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.under p.all {
+  max-height: 34dvh;
+  overflow: auto;
+}
+.under p b {
+  font-weight: 640;
+  text-decoration: underline 2px var(--marker);
+  text-underline-offset: 4px;
+}
+.under small {
+  display: block;
+  padding: 0 34px 5px 0;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--quiet);
+}
+.under p small,
+.under p + small {
+  padding-top: 6px;
+}
+.under small.of {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+}
+.under small.address {
+  padding: 5px 0 0;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.under .away {
+  position: absolute;
+  right: 8px;
+  top: 7px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  color: var(--quiet);
+}
+.under .away:hover,
+.under .captions:hover {
+  background: var(--key);
+  color: var(--on-black);
+}
+.under .gap {
+  padding-top: 12px;
+}
+.under > .gap:first-of-type:nth-child(2) {
+  padding: 0 40px 0 0;
+}
+.under .gap svg {
+  flex: none;
+}
+.under .captions {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  margin-left: auto;
+  border-radius: 12px;
+  color: var(--quiet);
+}
+.under .spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  vertical-align: -2px;
+}
+.under :focus-visible {
+  outline-color: var(--marker);
+}

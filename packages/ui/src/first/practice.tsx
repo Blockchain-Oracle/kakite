@@ -231,6 +231,7 @@ function DoesIt({ said, back, next, cannot }: Doing) {
       goesOn: cannot,
       several: cannot,
       inbox: cannot,
+      letter: cannot,
       heap: cannot,
       papers: cannot,
       form: cannot,

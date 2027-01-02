@@ -9,6 +9,7 @@ import { ANSWER } from './answer.ts'
 import { ATTACHED } from './attached.ts'
 import { INBOX } from './inbox.ts'
 import { KAKITE, type OnKakite } from './kakite.ts'
+import { THE_LETTER } from './letter.ts'
 import { LOOKOUT } from './lookout.ts'
 import { NOTES } from './notes.ts'
 import { PUT_AWAY } from './put-away.ts'
@@ -29,6 +30,7 @@ export const DEEDS = {
   ...LOOKOUT,
   ...PUT_AWAY,
   ...ATTACHED,
+  ...THE_LETTER,
   ...ANSWER,
   ...CODE_TO_SIGN_IN,
   ...TELL,

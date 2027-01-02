@@ -113,6 +113,15 @@ body {
   animation-play-state: paused;
 }
 
+/* Somebody signs to you: then there's you, Stop, and what's said about it. */
+.lid-in[data-signed] > :not(.mac-camera, .signer-says) {
+  display: none;
+}
+/* They've seen it signed, and now they can answer it. “Again” would only stand in the way, and can still be signed. */
+.lid-in:has(.names-there.offered) > .signer-says {
+  display: none;
+}
+
 /* You, at the top of the screen. Big it has its one size. Small, the housing of the Mac's camera stands between you and your line. */
 .mac-camera {
   position: relative;
@@ -143,7 +152,7 @@ body {
 .mac-camera [data-size='small'] > .you-here {
   height: max(34px, var(--top));
 }
-.mac-camera [data-size='small'] .mirror {
+.mac-camera [data-size='small'] :is(.mirror, .no-camera) {
   left: 9px;
   top: 5px;
   width: 38px;
