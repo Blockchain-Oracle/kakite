@@ -29,16 +29,17 @@ export const NEXT_WEEK: Event[] = [
   ONLY_FRIDAY = [...NEXT_WEEK, whole('Conference', MON, FRI), whole('With Mum', '2027-01-09', '2027-01-11')],
   AWAY = [whole('In Abuja', MON, '2027-01-11')]
 const question = (): Card =>
-    card('', { to: [{ name: 'Maya Cole', address: ADDRESS, called: 'Maya' }], app: 'Gmail', logo: 'gmail' }),
-  writes = ({ id }: Card): Step => ({
-    id: 'writes-to',
-    says: 'Write to Maya',
-    stands: 'waits',
-    app: 'Gmail',
-    logo: 'gmail',
-    at: GMAIL.id,
-    card: id,
-  })
+  card('', { to: [{ name: 'Maya Cole', address: ADDRESS, called: 'Maya' }], app: 'Gmail', logo: 'gmail' })
+/** Words of theirs went onto a card for her. */
+export const writes = ({ id }: Card): Step => ({
+  id: 'writes-to',
+  says: 'Write to Maya',
+  stands: 'waits',
+  app: 'Gmail',
+  logo: 'gmail',
+  at: GMAIL.id,
+  card: id,
+})
 /** What she's asked stands on a card each time they pick something. */
 export function finds(says: Says, more: Partial<Facts> = {}): Partial<Facts> {
   const [first, then] = [question(), question()]

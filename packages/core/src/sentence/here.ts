@@ -56,7 +56,10 @@ type NotHere = { is: 'not-here'; it: ToDo; to?: string; onTheMac?: true }
 export type Order = { is: 'deed'; it: ToDo } | NotHere
 export type Taken =
   | { is: 'danger'; danger: Danger }
-  | { is: 'refused' }
+  /** Kakite keeps no password. `isBox`: they're in a box for one. */
+  | { is: 'refused'; isBox?: true }
+  /** There's one in what they want told to somebody, and a rule doesn't know whom. It's written for them, and no note is made of it. */
+  | { is: 'letter' }
   | { is: 'said'; words: string }
   /** Nobody can hear it. It stands there to show or copy, and it's never an order. */
   | { is: 'stands'; words: string }
@@ -70,7 +73,8 @@ export type Taken =
   /** `nod`: it sounds like a yes and isn't one, so it says how it goes. */
   | { is: 'card'; id: string; does: 'send' | 'back' | 'drop' | 'nod' }
   | { is: 'card'; id: string; does: 'to'; not: string; but: string }
-  | { is: 'box'; does: 'send' }
+  /** `write`: exactly as they said it. Nobody reads it, and it's kept nowhere. */
+  | { is: 'box'; does: 'send' | 'write' }
   | { is: 'made'; id: string; does: 'back' }
   /** It's about this, but somebody has to write: one call. */
   | { is: 'rewrite'; id: string; how: string }

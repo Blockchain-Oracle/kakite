@@ -9,6 +9,7 @@ import { weDo, weDoFor } from '../day/together.ts'
 import { calendarsCalled } from '../day/which-calendar.ts'
 import { inboxCalled, mailCalled, waitsCalled } from '../inbox/which-inbox.ts'
 import type { Person } from '../memory/keeping.ts'
+import { givesSecret } from '../memory/never.ts'
 import { isCalled, isKin } from '../memory/who.ts'
 import { AN_ORDER } from './an-order.ts'
 import { bareOrder } from './bare.ts'
@@ -41,6 +42,7 @@ type Slot =
   | 'level'
   | 'words'
   | 'text'
+  | 'secret'
   | 'order'
 const A_SPAN = `(?:(?:${A_TIME} )?(?:between|from) )?${A_TIME}(?: for (?:breakfast|lunch|dinner))?`
 const SLOT: Record<Slot, string> = {
@@ -64,10 +66,12 @@ const SLOT: Record<Slot, string> = {
   level: String.raw`\d{1,3}(?: ?percent)?|half|full`,
   words: String.raw`[\p{L}\p{N} .:/&+-]{1,80}?`,
   /** All the rest of it, whatever it says. */ text: '.+',
+  /** The same, with a password or a code in it: "the wifi password is sunflower". */ secret: String.raw`(?:the|our|my|its?|this|that|your|an?)\b.+`,
   /** The same, and it's an order of its own. */ order: `${AN_ORDER}.*`,
 }
+const AN_ORDER_BEHIND = new RegExp(`(?:[,.;]|\\band\\b|\\bthen\\b) (?:(?:and|then) )*${AN_ORDER}`, 'u')
 /** It stays as they said it, word for word. */
-const isTheirs = (slot: Slot | undefined) => slot === 'text' || slot === 'order'
+const isTheirs = (slot: Slot | undefined) => slot === 'text' || slot === 'order' || slot === 'secret'
 const FINDS = /\{(\w+):(\w+)\}/g
 /** From a whole sentence with holes to a rule. What's in square brackets may be there, from the inside out. */
 function ruleOf(words: string, holeOf: (key: string, slot: Slot) => string) {
@@ -96,7 +100,7 @@ const RULES = DEED_NAMES.flatMap((deed) =>
       fills: Object.fromEntries(Object.entries(fills).map(([hole, is]) => [hole.split(':')[0]!, is])),
       slots: new Map(slotsIn(holesIn(one, fills)).map(({ key, slot }) => [key, slot])),
       hasText: slotsIn(one).some(({ slot }) => isTheirs(slot)),
-      /** All that's left belongs to it, a "please" too. */ endsInText: /\{\w+:(?:text|order)\}$/.test(one),
+      /** All that's left belongs to it, a "please" too. */ endsInText: /\{\w+:(?:text|order|secret)\}$/.test(one),
     })),
   ),
 )
@@ -132,6 +136,11 @@ function restOf(words: string, said: string, toEnd: boolean) {
   return rest.charAt(0).toUpperCase() + rest.slice(1)
 }
 
+/** "Tell Maya she gets in with 4471" has to be turned into "You get in". And with an order behind it, it isn't only for her. */
+const canGoAsItIs = (words: string) =>
+  givesSecret(words) &&
+  !/\b(?:s?he|her|his|hers|him|they|them|their|theirs)\b/.test(words) &&
+  !AN_ORDER_BEHIND.test(words)
 const letters = (name: string) => name.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, '')
 /** Its whole name, or whole words of it that only one has: "Word" is Microsoft Word, "Goo" is nothing. */
 export function appsCalled(said: string, apps: readonly string[]) {
@@ -270,7 +279,8 @@ export function orderIn(said: string, here: With): Found | undefined {
     for (const [key, value] of Object.entries(groups)) {
       if (value === undefined) continue
       const slot = slots.get(key)!
-      if (isTheirs(slot)) its.with[key] = restOf(value.trim(), said, endsInText)
+      if (slot === 'secret' && !canGoAsItIs(value)) its = undefined
+      else if (isTheirs(slot)) its.with[key] = restOf(value.trim(), said, endsInText)
       else if (slot === 'words') {
         its = NOT_A_NAME.test(key === 'name' ? value : value.replace(/\band\b/g, '')) ? undefined : its
         if (its) its.with[key] = asSaid(value.trim(), said)

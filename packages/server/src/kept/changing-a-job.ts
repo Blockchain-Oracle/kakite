@@ -6,6 +6,7 @@ import { BY_THEM, fileNameOf } from '@kakite/core/kept/file'
 import { DEVICE_ANSWERS_WITHIN_MS, isOpen, MOST_DOING, type Job, type ToJobs } from '@kakite/core/kept/job'
 import { saysEvery } from '@kakite/core/kept/every'
 import { routineOf } from '@kakite/core/kept/routine'
+import { givesSecret } from '@kakite/core/memory/never'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import {
@@ -117,7 +118,7 @@ export const jobsOf = (whose: string) => ({
                 ...(isCounted && { note }),
                 ...(routine && { routine: routine.id }),
                 ...(asked.example && { example: asked.example }),
-                ...(unkept && { unkept }),
+                ...((unkept || [words, its, writes?.words].some((one) => one && givesSecret(one))) && { unkept: true }),
                 ...(signed && { signed: 1 }),
                 ...(its && { typed: its }),
                 ...(saw.length && { saw }),
@@ -158,12 +159,13 @@ export const jobsOf = (whose: string) => ({
       if (asked.do === 'say') {
         if (asked.as && row.from.said === asked.as) return [asJob(row)]
         if (row.stands !== 'going') await mayGoOn(!isOpen(row))
-        const more = saidMore(row, asked.words, { signed: asked.signed ? 1 : 0, seen: asked.seen })
-        return [
-          asJob(
-            await write(row.id, { ...more, ...(asked.as && { from: { ...(more.from ?? row.from), said: asked.as } }) }),
-          ),
-        ]
+        const more = saidMore(row, asked.words, { signed: asked.signed ? 1 : 0, seen: asked.seen }),
+          from = {
+            ...(more.from ?? row.from),
+            ...(asked.as && { said: asked.as }),
+            ...(givesSecret(asked.words) && { unkept: true as const }),
+          }
+        return [asJob(await write(row.id, { ...more, from }))]
       }
       if (asked.do === 'go on') {
         if (row.stands !== 'stuck' && row.stands !== 'asking') return [asJob(row)]

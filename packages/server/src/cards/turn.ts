@@ -1,9 +1,10 @@
 // Every change to a card first holds the person's own row, like every change to their notes. So the yes, "Take it back" and the sending come one after the other, and only one of them can have it.
 import { type Row, HERE } from './row.ts'
 import { Fault } from '@kakite/core/faults'
+import { givesSecret } from '@kakite/core/memory/never'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import { db, type Tx } from '../db/index.ts'
-import { cards, people } from '../db/schema.ts'
+import { cards, jobs, people } from '../db/schema.ts'
 import { learnFrom } from '../memory.ts'
 import { hold, tellDevices } from '../turn.ts'
 
@@ -21,6 +22,14 @@ const one = ([row]: Row[]) => {
   return row
 }
 
+/** A password in a letter is theirs to send, and nobody keeps it (rule 28). So what they asked for goes an hour after it's over, and the letter with it. */
+async function keepsNot(tx: Tx, { group, owner, words }: Row) {
+  if (group && givesSecret(words))
+    await tx
+      .update(jobs)
+      .set({ from: sql`${jobs.from} || '{"unkept": true}'::jsonb` })
+      .where(and(eq(jobs.id, group), eq(jobs.owner, owner)))
+}
 /** Who that was is remembered in the same step. Whatever goes wrong there, that it went is still true, and is still saved. */
 async function learns(tx: Tx, person: string, row: Row, next: () => number) {
   await tx
@@ -69,16 +78,20 @@ export async function inTurn<T>(whose: string, work: (turn: Turn) => Promise<T>)
             .where(and(eq(cards.id, id), eq(cards.owner, person)))
             .returning(),
         )
+        if (to.words !== undefined) await keepsNot(tx, row)
         if (to.stands === 'sent') await learns(tx, person, row, () => (n += 1))
         return row
       },
-      add: async (row) =>
-        one(
+      add: async (row) => {
+        const its = one(
           await tx
             .insert(cards)
             .values({ ...row, owner: person })
             .returning(),
-        ),
+        )
+        await keepsNot(tx, its)
+        return its
+      },
     })
     if (n > before) {
       await tx.update(people).set({ n }).where(eq(people.id, person))

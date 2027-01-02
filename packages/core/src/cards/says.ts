@@ -1,6 +1,7 @@
 // What a card says: who it’s for, where it stands, and why something can’t be done with it now. The same words in a list, on the card and for the signer.
 import { CHECKING_AFTER_MS, SIGN_TO_SEND, type Detail, type Reader } from './card.ts'
 import type { MyCard } from '../kept/kept.ts'
+import { givesSecret } from '../memory/never.ts'
 import { firstName } from '../memory/who.ts'
 import { dayOf, timeOf } from '../when.ts'
 
@@ -84,6 +85,8 @@ export function noteOf(card: MyCard) {
   if (stands === 'not-sent') return why ?? `${card.app ?? 'The app'} didn’t take it.`
   if (stands === 'waiting' && card.to.length === 1 && card.to[0]?.first === 'wrote')
     return 'You’ve written to them there.'
+  // It's theirs to send. An hour later it isn't here any more, and it's better to know that now than to look for it then.
+  if (stands === 'waiting' && givesSecret(card.words)) return 'I won’t keep this one.'
   if (stands !== 'unsure') return undefined
   if (here)
     return `${why ? `${why.replace(/\.$/, '')}. ` : ''}I pressed it once, and won’t do it twice. Look in ${app} if it’s still in the box.`

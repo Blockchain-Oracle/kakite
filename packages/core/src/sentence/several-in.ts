@@ -9,6 +9,7 @@ export type OneOf = { words: string; found: Found }
 /** These are a whole sentence, or begin something that has a card of its own. */
 const ALONE: ReadonlySet<DeedName> = new Set([
   'teach',
+  'tell',
   'routine',
   'inbox',
   'day',

@@ -10,6 +10,7 @@ import { routineName } from '@kakite/core/deeds/again'
 import { isWhole, roundsIn } from '@kakite/core/inbox/round'
 import { isDue, isDueKind } from '@kakite/core/kept/due'
 import { off } from '@kakite/core/kept/off'
+import { NO_SECRETS } from '@kakite/core/memory/never'
 import { isRoutine } from '@kakite/core/kept/routine'
 import { asChange, isKind, type Mine } from '@kakite/core/kept/kept'
 import type { Known } from '@kakite/core/now/now'
@@ -283,6 +284,15 @@ export function newSay(engine: Engine) {
         shows.tells(says)
         return taken
       }
+    }
+    if (way.is === 'refused') {
+      shows.tells(way.isBox ? 'The password is yours.' : NO_SECRETS)
+      return taken
+    }
+    // No note comes before it, like it does for everything else they sign.
+    if (way.is === 'letter' && !around.isPractice) {
+      await does.asks(words, place)
+      return taken
     }
     if (way.is === 'goes-on') {
       shows.goesOn(way.id, way.why)

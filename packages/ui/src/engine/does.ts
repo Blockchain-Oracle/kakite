@@ -6,6 +6,7 @@ import { whoseAre } from '@kakite/core/inbox/papers-of'
 import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
 import { Ability, deedOf, isDeed, madeBy, type DidHere, type With } from '@kakite/core/deeds/index'
 import { asName } from '@kakite/core/deeds/teach'
+import { aboutSecret } from '@kakite/core/deeds/tell'
 import { saysEvery } from '@kakite/core/kept/every'
 import { asChange, isKind, type Mine } from '@kakite/core/kept/kept'
 import { cutOf } from '@kakite/core/kept/parts'
@@ -172,6 +173,8 @@ export function newDoes(engine: Engine) {
       else place.shows.tells(NOBODY)
     },
     lookout: (its: With<'lookout'>, words, place) => lookOut(its, words, place),
+    tell: ({ who, words: theirs }: With<'tell'>, words, place) =>
+      void asks(words, place, { writes: { to: who, words: theirs, about: aboutSecret(theirs) } }),
   }
   /** Nobody looks for it. They get the way to where it came, and read it themselves. */
   async function theirCode({ in: where }: With<'code'>, { around, shows }: Place) {
@@ -301,8 +304,8 @@ export function newDoes(engine: Engine) {
     return carryOut(all, words, its, around)
   }
   /** Somebody has to read it, so it's a request like any other. */
-  const asks = (words: string, { shows }: Place) =>
-    begin(engine, words).then(
+  const asks = (words: string, { shows }: Place, more: Parameters<typeof begin>[2] = {}) =>
+    begin(engine, words, more).then(
       (job) => shows.goesOn(job, 'first'),
       (error) => shows.tells(asFault(error).says),
     )

@@ -16,6 +16,26 @@ const MADE_UP = /(?<![\w@./-])(?=[\w-]*\d)(?=[\w-]*[a-z])[\w-]{24,}(?![\w@./-])/
 export const isSecret = (words: string) =>
   [A_SECRET, A_PIN, A_CODE, MY_CODE, MADE_UP].some((one) => one.test(words)) || cardsIn(words).length > 0
 export const NO_SECRETS = 'I don’t keep passwords.'
+/** What can stand behind "the password is" without being it: "is in my email", "is wrong". */
+const NOT_IT = String.raw`(?!(?:in|on|at|with|under|behind|not|wrong|right|correct|(?:still )?the same|too|very|gone|lost|missing|expired|old|needed|required|written|coming|broken|what|where)\b)`,
+  A_VALUE = String.raw`\s*(?:\bis\b(?: now| still| just)?|[:=])\s*${NOT_IT}\S`
+const GIVES = new RegExp(
+    String.raw`\b(?:pass\s?(?:word|code|phrase)|pin|code|combination|key)s?(?: (?:for|to|of|at|on) [\w'’ ]{1,24}?)?${A_VALUE}`,
+    'i',
+  ),
+  /** "The code for the front door is 4471." `isSecret` only knows "door code". */
+  OPENS_A_DOOR = new RegExp(
+    String.raw`\b(?:code|combination|key)\b (?:for|to|of) (?:the |my |our )?[\w ]{0,20}\b(?:door|gate|house|building|garage|safe|alarm|locker|wi-?fi)\b[^.?!]{0,12}?${A_VALUE}`,
+    'i',
+  ),
+  /** The code of a booking opens nothing. */
+  OF_A_BOOKING =
+    /\b(?:confirmation|booking|reservation) (?:codes?|numbers?)\b.*\b(?:hotel|flight|train|trip|stay|booking|reservation|tickets?|order|table)\b/i
+/** It's about one, whether it stands there or not. */
+export const isAboutSecret = (words: string) => isSecret(words) && !OF_A_BOOKING.test(words)
+/** One stands in it: "The wifi password is sunflower." In a letter it's theirs to write, and it's kept nowhere (rule 28). */
+export const givesSecret = (words: string) =>
+  (isAboutSecret(words) && GIVES.test(words)) || OPENS_A_DOOR.test(words) || cardsIn(words).length > 0
 /** "Your best friend" in the middle of a sentence. */
 export const inside = (called: string) => called.replace(/^Your /, 'your ')
 

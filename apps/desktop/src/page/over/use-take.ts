@@ -133,6 +133,11 @@ export function useTake({
         ...(box && { box }),
       },
       { isTaken, way } = await engine.say.say(words, around, showsOf(words, target))
+    // A password in their own words: as it stands, without a note and without anybody who reads it.
+    if (way.is === 'box' && way.does === 'write') {
+      await put(words, { target, signed })
+      return true
+    }
     if (way.is === 'box')
       return sendsBox(words, {
         ours: isOurs ? last?.words : undefined,

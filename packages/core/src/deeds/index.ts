@@ -12,6 +12,7 @@ import { LOOKOUT } from './lookout.ts'
 import { NOTES } from './notes.ts'
 import { PUT_AWAY } from './put-away.ts'
 import { TEACH } from './teach.ts'
+import { TELL } from './tell.ts'
 import { TIME } from './time.ts'
 import { TIMES } from './times.ts'
 
@@ -28,6 +29,7 @@ export const DEEDS = {
   ...PUT_AWAY,
   ...ATTACHED,
   ...CODE_TO_SIGN_IN,
+  ...TELL,
   ...KAKITE,
 }
 export type DeedName = keyof typeof DEEDS
