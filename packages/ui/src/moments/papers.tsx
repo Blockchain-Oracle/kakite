@@ -12,7 +12,7 @@ import { leavesLetter } from '@kakite/core/inbox/which-letter'
 import { fileNameOf, isAnyPicture, MOST_FILE_BYTES } from '@kakite/core/kept/file'
 import { calledInside } from '@kakite/core/memory/who'
 import { use, useEffect, useEffectEvent, useState, type CSSProperties } from 'react'
-import { openFile, opensHere, showFile } from '../engine/files.ts'
+import { opensHere, showFile } from '../engine/files.ts'
 import { begin } from '../engine/jobs.ts'
 import type { Brought, PapersLooks } from '../engine/papers.ts'
 import { useHint, useInFront, type InFront } from '../frame/shape-context.ts'
@@ -31,6 +31,7 @@ import { Wrong } from './inbox-wrong.tsx'
 import { Line } from './line.tsx'
 import { Looking } from './looking.tsx'
 import { useAsks } from './signed-answers.ts'
+import { useOpensMade } from './which-file.tsx'
 
 const A_LOOK_MS = 30_000,
   NOTHING_MS = 6_000,
@@ -169,9 +170,10 @@ function OnePaper({ its, paper, by, words: asked, back, begun, look, done, there
     { file: came, looks, pages, words, says, why, isRead } = useStore(its.now),
     shown = useStore(engine.signer.shown),
     { files } = useThings(),
-    { act, busy, tell } = useActs(),
+    { act, busy } = useActs(),
     { signTo, means, wants } = use(SignsContext),
     toFiles = useToFiles(),
+    opens = useOpensMade(),
     { go } = useWhere(),
     // It may be kept by now, or thrown away on another device.
     file = files.find(({ id }) => id === came?.id) ?? came,
@@ -195,10 +197,7 @@ function OnePaper({ its, paper, by, words: asked, back, begun, look, done, there
       void act(SAYS.open, async () => {
         if (!file) return
         if (!opensHere()) return void ((await showFile(file)) || go(`/library/${file.id}`))
-        if ((await openFile(file)) === 'shown')
-          tell({
-            words: 'This kind does something by itself when it’s opened. So here’s where it lies, and you open it.',
-          })
+        await opens(file)
       }),
     keep = () => void act(SAYS.keep, () => toFiles({ do: 'keep', id: file!.id })),
     canSign = Boolean(file && isRead) && !isPicture,

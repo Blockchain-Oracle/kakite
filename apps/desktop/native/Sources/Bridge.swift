@@ -100,6 +100,7 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
     let wanted = try asked(Captions.self)
     return try encoder.encode(onMain { captions(wanted) })
   case "open": return try encoder.encode(open(asked(ToOpen.self)))
+  case "findFiles": return try encoder.encode(findFiles(asked(ToFind.self)))
   case "apps": return try encoder.encode(onMain { appsHere() })
   case "showApps":
     let wanted = try asked(ShowApps.self)

@@ -6,6 +6,7 @@ import type { EarIs } from '@kakite/core/hearing/mac'
 import type { Piece as Heard } from '@kakite/core/hearing/names'
 import type { Came } from '@kakite/core/deeds/joined'
 import type { PageForms } from '@kakite/core/deeds/page'
+import type { FileKind, FilePlace } from '@kakite/core/files/found'
 import type { Box, Piece, Unseen } from '@kakite/core/asking/seeing'
 import type { OpenPage } from '@kakite/core/now/call'
 import type { Typed } from '@kakite/core/now/typed'
@@ -284,6 +285,13 @@ export const openThis = (what: string, how: InWhich = {}) =>
     /** Nothing was opened: it can be any of these. */ among?: string[]
     noBrowser?: boolean
   }>('open', { what, ...how })
+/** `words`: pieces of its name. `days`: only what came or changed since then. `shut`: the folders they haven't let Kakite look in. */
+export const findFiles = (wanted: {
+  words: string[]
+  kind: FileKind
+  place?: FilePlace | undefined
+  days?: number | undefined
+}) => call<{ files: { path: string; isFolder: boolean; at: number }[]; shut: FilePlace[] }>('findFiles', wanted)
 export const appsHere = () => call<{ front?: string; open: string[]; hidden: string[]; all: string[] }>('apps')
 /** The names of those that did, and what isn't open. `unsaved`: they stay, because something in them isn't saved yet. */
 export const showApps = (asked: { names: string[]; isAllBut: boolean; hides: boolean }) =>

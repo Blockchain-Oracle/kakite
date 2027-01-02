@@ -3,6 +3,7 @@ import { Cannot } from '@kakite/core/deeds/deed'
 import { isInAWindow, type DoesHere } from '@kakite/core/deeds/index'
 import { type Device } from '@kakite/core/device/device'
 import type { Presses } from '@kakite/core/deeds/pressing'
+import type { FindsFiles } from '@kakite/core/files/found'
 import { suspendCameras } from '@kakite/core/signing/camera'
 import { setAudience } from '@kakite/ui/look/audience'
 import type { Kakite } from '../contract.ts'
@@ -46,6 +47,8 @@ const does = Object.fromEntries(
 
 const using = <Name extends keyof Presses>(name: Name, ...with_: Parameters<Presses[Name]>) =>
   mac.ask('presses', name, with_) as ReturnType<Presses[Name]>
+const finds = <Name extends keyof FindsFiles>(name: Name, ...with_: Parameters<FindsFiles[Name]>) =>
+  mac.ask('finds', name, with_) as ReturnType<FindsFiles[Name]>
 
 /** What this Mac can do for the pages everybody shares. */
 export const thisMac: Device = {
@@ -93,6 +96,7 @@ export const thisMac: Device = {
   does: { id: () => mac.ask('itsName'), with: does, keepPlace: (job, now) => mac.ask('keepPlace', job, now) },
   files: {
     open: (file) => mac.ask('openFile', file),
+    isAt: (id, found) => mac.ask('fileIsAt', id, found),
     print: (file) => mac.ask('printFile', file),
     share: (file) => mac.ask('shareFile', file),
     looks: (file) => mac.ask('looksOfFile', file),
@@ -100,6 +104,14 @@ export const thisMac: Device = {
     isTheirs: (id, isIt) => mac.ask('fileIsTheirs', id, isIt),
     theirs: (id) => mac.ask('theirFile', id),
     became: (id, its) => mac.ask('fileBecame', id, its),
+  },
+  finds: {
+    may: () => finds('may'),
+    look: (of) => finds('look', of),
+    looks: (id) => finds('looks', id),
+    open: (id) => finds('open', id),
+    show: (id) => finds('show', id),
+    allow: () => void finds('allow'),
   },
   presses: {
     begin: (app) => using('begin', app),

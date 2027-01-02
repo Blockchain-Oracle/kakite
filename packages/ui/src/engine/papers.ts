@@ -34,13 +34,13 @@ export type Brought = {
 }
 
 /** The usual sentences are about something they wrote or made. */
-const NOT_NOW = 'I can’t bring it here right now.',
-  WHY: Partial<Record<FaultCode, string>> = {
-    broke: NOT_NOW,
-    'apps-down': NOT_NOW,
-    'not-yours': 'It isn’t there any more.',
-    'file-too-big': 'It’s too big to bring here.',
-  }
+export const NOT_NOW = 'I can’t bring it here right now.'
+const WHY: Partial<Record<FaultCode, string>> = {
+  broke: NOT_NOW,
+  'apps-down': NOT_NOW,
+  'not-yours': 'It isn’t there any more.',
+  'file-too-big': 'It’s too big to bring here.',
+}
 const asks = <T>(body: ToPapers | ToPaper, as: string) =>
   ask<T>('/api/apps/inbox', { method: 'POST', as, body, within: WITHIN_MS })
 /** Its first sentence. Its name stands above it already. */

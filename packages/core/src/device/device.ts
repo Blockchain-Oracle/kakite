@@ -5,6 +5,7 @@ import type { Pass } from './hand-over.ts'
 import type { MacHears } from '../hearing/mac.ts'
 import type { KnownHere } from './known-here.ts'
 import type { Presses } from '../deeds/pressing.ts'
+import type { FindsFiles, FoundFile, Opens } from '../files/found.ts'
 
 export type App = 'web' | 'mac' | 'windows' | 'iphone' | 'android'
 
@@ -147,7 +148,10 @@ export type Device = {
   presses?: Presses & { /** They said yes on this computer. */ isHere: () => void }
   /** A file that was made for them, handed to this computer. `shown`: it does something by itself when it's opened, so it's only shown where it lies. Elsewhere it's saved and given on the way a browser does that. */
   files?: {
-    open: (file: InHand) => Promise<'opened' | 'shown'>
+    /** `among`: it isn't where they opened it, and it can be any of these. */
+    open: (file: InHand) => Promise<'opened' | 'shown' | { among: FoundFile[] }>
+    /** They said which one of those, and it opens. */
+    isAt: (id: string, found: string) => Promise<Opens>
     /** `opened`: they changed it, and only its own app can put that on paper. */
     print: (file: InHand) => Promise<'printed' | 'opened'>
     share: (file: InHand) => Promise<void>
@@ -162,6 +166,8 @@ export type Device = {
     /** That's a version of its own by now, and the one on their computer belongs to it. */
     became: (id: string, its: string) => Promise<void>
   }
+  /** Files of theirs by their name. Where one lies never leaves the computer. */
+  finds?: FindsFiles
   /** Puts a picture where this computer keeps them. Elsewhere it's a download. */
   savePicture?: (picture: ArrayBuffer) => Promise<void>
   /** Writes down what the microphone of this page hears, by itself. */

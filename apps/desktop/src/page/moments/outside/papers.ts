@@ -32,22 +32,31 @@ export const from = (name: string, ...all: Paper[]): Omit<Papers, 'at'> => ({
   all,
 })
 
-/** As a camera would have taken it. */
-async function photo(of: string) {
+type Size = { wide: number; high: number }
+/** A drawing as a picture with dots, the way a Mac gives the first page of something. `at`: where on it the drawing lies. */
+export async function drawnAs(
+  of: string,
+  { wide, high }: Size,
+  [x, y, w, h]: readonly [number, number, number, number] = [0, 0, wide, high],
+) {
   const picture = new Image()
   picture.src = of
   await picture.decode()
-  const canvas = document.createElement('canvas'),
-    { wide, high } = A_PHOTO
+  const canvas = document.createElement('canvas')
   canvas.width = wide
   canvas.height = high
   const its = canvas.getContext('2d')!
   its.fillStyle = '#e9dcc9'
   its.fillRect(0, 0, wide, high)
-  its.drawImage(picture, wide * 0.28, high * 0.06, wide * 0.44, wide * 0.57)
+  its.drawImage(picture, x, y, w, h)
   return new Promise<Blob>((has) => {
     canvas.toBlob((blob) => has(blob!), 'image/jpeg')
   })
+}
+/** As a camera would have taken it. */
+const photo = (of: string) => {
+  const { wide, high } = A_PHOTO
+  return drawnAs(of, A_PHOTO, [wide * 0.28, high * 0.06, wide * 0.44, wide * 0.57])
 }
 const INSIDE: Record<string, () => Promise<Blob>> = {
   1: () => fetch(rent).then((its) => its.blob()),

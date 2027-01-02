@@ -58,6 +58,8 @@ export function newDeeds() {
         if (goes === way) goes = undefined
       }
     },
+    /** To any page of Kakite's own, by its address. */
+    goTo: (address: string) => goes?.(address),
     does,
     /** What can be done from here, right now. `reachOf` is asked with this. */
     now(): DeviceNow {

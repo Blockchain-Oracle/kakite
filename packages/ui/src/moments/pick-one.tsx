@@ -1,4 +1,4 @@
-// One question with a few things to pick from: which Dad, which letter. The bin is there when there's something of theirs to throw away.
+// One question with a few things to pick from: which Dad, which letter, which file. The bin is there when there's something of theirs to throw away.
 import { Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../parts/button.tsx'
@@ -25,7 +25,7 @@ export function PickOne({
   /** None of these has to be it. */ isNew?: boolean
   isBusy?: boolean
   pick: (id: string) => void
-  drop: () => void
+  /** What they wanted done goes with it. Without it nothing was begun yet. */ drop?: () => void
 }) {
   return (
     <section className="which-one" aria-busy={isBusy} data-new={isNew || undefined}>
@@ -40,12 +40,16 @@ export function PickOne({
         </p>
       )}
       <Tiles of={of} pick={(id) => !isBusy && pick(id)} />
-      <div className="ends">
-        {foot || <span />}
-        <Button look="round" aria-label="Throw it away" title="Throw it away" disabled={isBusy} onClick={drop}>
-          <Trash2 size={21} aria-hidden />
-        </Button>
-      </div>
+      {(drop || foot) && (
+        <div className="ends">
+          {foot || <span />}
+          {drop && (
+            <Button look="round" aria-label="Throw it away" title="Throw it away" disabled={isBusy} onClick={drop}>
+              <Trash2 size={21} aria-hidden />
+            </Button>
+          )}
+        </div>
+      )}
     </section>
   )
 }

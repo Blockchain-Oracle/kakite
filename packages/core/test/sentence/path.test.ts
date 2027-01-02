@@ -10,10 +10,11 @@ import { path } from '../../src/sentence/path.ts'
 import { SECRETS } from './secrets.ts'
 import { TO_ANSWER } from './to-answer.ts'
 import { FILLS_IN } from './fill-in.ts'
+import { FINDS_FILES } from './to-find.ts'
 import { LETTERS } from './the-letter.ts'
 import { AT, mac, SENTENCES } from './sentences.ts'
 
-const ALL = { ...SENTENCES, ...SECRETS, ...TO_ANSWER, ...FILLS_IN, ...LETTERS }
+const ALL = { ...SENTENCES, ...SECRETS, ...TO_ANSWER, ...FILLS_IN, ...FINDS_FILES, ...LETTERS }
 
 const isIn = (want: unknown, got: unknown): boolean =>
   want && typeof want === 'object'

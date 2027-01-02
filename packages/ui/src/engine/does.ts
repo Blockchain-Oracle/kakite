@@ -55,7 +55,8 @@ type Done = {
 }
 /** Where they said it, and how it's shown there. */
 type Place = { front?: string | undefined; around: Around; shows: Shows }
-type Came = { said: string; kept?: Change; back?: Back | undefined } | { why: string }
+type Did = Pick<DidHere, 'said' | 'more'> & { kept?: Change; back?: Back | undefined }
+type Came = Did | { why: string }
 export type Orders = { words: string; way: Order }[]
 
 const MOST_DONE = 10
@@ -87,9 +88,19 @@ const canTry = ({ way }: Orders[number]) => {
 const looksIn = (all: Orders | undefined) => {
   const [only, ...more] = all ?? []
   return only?.way.is === 'deed' &&
-    ['inbox', 'day', 'times', 'lookout', 'put_away', 'attached', 'letter', 'answer', 'code', 'fill_in'].includes(
-      only.way.it.deed,
-    ) &&
+    [
+      'inbox',
+      'day',
+      'times',
+      'lookout',
+      'put_away',
+      'attached',
+      'letter',
+      'answer',
+      'code',
+      'fill_in',
+      'file',
+    ].includes(only.way.it.deed) &&
     !more.length
     ? only.way.it
     : undefined
@@ -102,6 +113,10 @@ const needs = (says: string, app: string, { shows }: Place) =>
     says,
     FIRST_APPS.find((its) => its.app === app)!,
   )
+
+/** Opening something has no way back of its own. The app they were in is it. */
+const toWhere = (front: string | undefined): Back | undefined =>
+  front ? { does: 'open', with: { what: front } } : undefined
 
 export function newDoes(engine: Engine) {
   const done = newStore<readonly Done[]>([])
@@ -134,8 +149,8 @@ export function newDoes(engine: Engine) {
       does = ability && engine.deeds.does(ability)
     if (!does) return { why: NOT_HERE }
     try {
-      const { said, undo } = await does(it.with, crypto.randomUUID())
-      return { said, back: undo }
+      const { said, undo, more } = await does(it.with, crypto.randomUUID())
+      return { said, back: undo, ...(more && { more }) }
     } catch (error) {
       return { why: error instanceof Cannot ? error.message : DIDNT }
     }
@@ -200,6 +215,12 @@ export function newDoes(engine: Engine) {
       else place.shows.tells(NOBODY)
     },
     lookout: (its: With<'lookout'>, words, place) => lookOut(its, words, place),
+    file: (its: With<'file'>, words, place) =>
+      void engine.found.find(its, words, {
+        shows: place.shows,
+        otherwise: () => void asks(words, place),
+        did: (said) => didIt(words, { said, back: toWhere(place.front) }, place),
+      }),
     fill_in(_its, words, { around, shows }) {
       let id = ''
       void engine.form.fillIn({
@@ -239,14 +260,22 @@ export function newDoes(engine: Engine) {
     if (kept && isRoutine(kept)) return again(kept, words, { around, shows })
     const came = await come(it, around)
     if ('why' in came) return shows.tells(came.why)
-    const back: Back | undefined =
-        came.back ??
-        // Opening something has no way back of its own. The app they were in is it.
-        (it.deed === 'open' && front && front !== it.with.what ? { does: 'open', with: { what: front } } : undefined),
-      id = remember(words, came.said, back ? [back] : []),
+    const isOpened = it.deed === 'open' && front !== it.with.what
+    didIt(words, { ...came, back: came.back ?? (isOpened ? toWhere(front) : undefined) }, { around, shows })
+  }
+  function didIt(words: string, { said, back, kept, more }: Did, { around, shows }: Pick<Place, 'around' | 'shows'>) {
+    const id = remember(words, said, back ? [back] : []),
       undo = back && (() => void takeBack(id, around, shows))
-    if (came.kept) shows.kept(came.kept, undo!)
-    else shows.did(came.said, undo)
+    if (kept) return shows.kept(kept, undo!)
+    /** However often they want more of it, the way back goes to how it was before. */
+    const tells = (says: string, next: typeof more) =>
+      shows.did(says, undo, next && { says: next.says, does: () => void goesOn(next) })
+    async function goesOn({ does: deed, with: its }: NonNullable<typeof more>) {
+      const then = await come({ deed, with: its }, around)
+      if ('why' in then) shows.tells(then.why)
+      else tells(then.said, then.more)
+    }
+    tells(said, more)
   }
   /** From now on our server looks out for that one person. Whoever can't be seen from here is said at once, and nobody waits for nothing. */
   async function lookOut({ who, in: where, only, every, stop }: With<'lookout'>, words: string, place: Place) {

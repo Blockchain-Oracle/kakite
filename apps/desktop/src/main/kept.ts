@@ -40,6 +40,8 @@ type Kept = {
   knownHere?: KnownHere[] | undefined
   /** Where the files lie that they opened from Kakite, and what was in them. The second time it's the same one, with what they changed in it. `ino` and `born` are how the Mac itself tells one file from another of the same name. */
   files?: Record<string, { path: string; was: string; ino?: number; born?: number }> | undefined
+  /** The Mac asked them once if Kakite may look on their desktop, in their documents and in their downloads. */
+  looksInFiles?: boolean | undefined
 }
 
 const file = () => join(app.getPath('userData'), 'this-mac.json')

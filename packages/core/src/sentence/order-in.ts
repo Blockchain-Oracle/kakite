@@ -300,5 +300,5 @@ export function orderIn(said: string, here: With): Found | undefined {
     { can = () => true } = here,
     deed = (all.find((its) => can(its.deed)) ?? all[0])?.deed,
     same = all.filter((its) => its.deed === deed)
-  return same.length === 1 ? same[0] : undefined
+  return same.length === 1 || (deed && deedOf(deed).isInOrder) ? same[0] : undefined
 }

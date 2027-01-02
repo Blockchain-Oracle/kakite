@@ -1,6 +1,6 @@
 // What they asked for that happens on this very Mac. Each says what's different now, and what puts it back.
 import { appAt } from '@kakite/core/apps/pages'
-import { COMPUTER, type OnComputer } from '@kakite/core/deeds/computer'
+import { canBeSofter, COMPUTER, softerThan, type OnComputer } from '@kakite/core/deeds/computer'
 import { Cannot } from '@kakite/core/deeds/deed'
 import type { DidHere, InAWindow, With } from '@kakite/core/deeds/index'
 import { pageForms } from '@kakite/core/deeds/page'
@@ -35,6 +35,8 @@ const none = (names: string[]) => {
 
 /** Using another app goes step by step, and has a file of its own. */
 type Own = Exclude<OnComputer, InAWindow>
+/** How soft the screen is. The Mac puts it back by itself when Kakite is closed. */
+let soft = 0
 const DOES: { [Name in Own]: (what: With<Name>, job: string) => Promise<DidHere> } = {
   async sound(to) {
     const it = await sound(to)
@@ -44,11 +46,13 @@ const DOES: { [Name in Own]: (what: With<Name>, job: string) => Promise<DidHere>
       undo: { does: 'sound', with: { to: it.was, off: it.wasOff } },
     }
   },
-  async softer({ how }) {
+  async softer({ how = softerThan(soft) }) {
     const { was, now } = await softer(how)
+    soft = now
     return {
-      said: now ? `The screen is softer, ${Math.round(now)} of 100` : 'The screen is as always',
+      said: now > was ? 'Softer. Is that better?' : now ? 'A little less soft' : 'The screen is as always',
       undo: { does: 'softer', with: { how: was } },
+      ...(now > was && canBeSofter(now) && { more: { says: 'A little more', does: 'softer' as const, with: {} } }),
     }
   },
   async dark({ on }) {
@@ -129,7 +133,7 @@ const DOES: { [Name in Own]: (what: With<Name>, job: string) => Promise<DidHere>
   },
   async beside({ left, right }) {
     const which = randomUUID(),
-      { done, why, name = '' } = await windowsBeside([left, right], which)
+      { why, name = '' } = await windowsBeside([left, right], which)
     if (why === 'notAllowed')
       throw new Cannot(
         `The Mac doesn’t let me move the windows of ${name} yet. Switch on “Put my words in the box” in You, and I can.`,
@@ -142,7 +146,7 @@ const DOES: { [Name in Own]: (what: With<Name>, job: string) => Promise<DidHere>
             ? `${name} has no window open.`
             : `${name} doesn’t let its window be moved. It may fill the whole screen.`,
       )
-    return { said: `${and(done)} are beside each other`, undo: { does: 'as_before', with: { which } } }
+    return { said: 'Side by side', undo: { does: 'as_before', with: { which } } }
   },
   async as_before({ which }) {
     const { done, left } = await windowsBefore(which),

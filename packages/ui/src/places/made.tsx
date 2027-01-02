@@ -2,9 +2,10 @@
 import { addressOf, choicesOf, fileNameOf, saidWhich, type MadeFile } from '@kakite/core/kept/file'
 import { ArrowRight, Bookmark, Download, FileText, Hand, Printer, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react'
 import { useItsNow, useSayIfItsTheirs, useToFiles } from '../use/files.ts'
-import { giveFile, goesAs, openFile, opensHere, printFile, prints } from '../engine/files.ts'
+import { giveFile, goesAs, opensHere, printFile, prints } from '../engine/files.ts'
 import { begin } from '../engine/jobs.ts'
 import { useThings } from '../use/things.ts'
+import { useOpensMade } from '../moments/which-file.tsx'
 import { useHint, useInFront } from '../frame/shape-context.ts'
 import { Go, useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
@@ -55,13 +56,8 @@ function Alone({ file, others, from }: { file: MadeFile; others: number; from: '
       }),
     now = useItsNow(file),
     sayIfItsTheirs = useSayIfItsTheirs()
-  const openIt = () =>
-    act('open', async () => {
-      if ((await openFile(file)) === 'shown')
-        tell({
-          words: 'This kind does something by itself when it’s opened. So here’s where it lies, and you open it.',
-        })
-    })
+  const opens = useOpensMade(),
+    openIt = () => act('open', () => opens(file))
   const remove = () =>
     act('drop', async () => {
       await toFiles({ do: 'drop', id })
@@ -142,7 +138,9 @@ function Alone({ file, others, from }: { file: MadeFile; others: number; from: '
             </div>
           )}
           {now === 'gone' && (
-            <p className="soft for-now">I can’t get to the one you opened, so this is the one I made.</p>
+            <p className="soft for-now">
+              It isn’t where you opened it any more, so this is how I made it. Press “Open it”, and I look for yours.
+            </p>
           )}
           {open.length > 0 && (
             <p className="soft still-open">

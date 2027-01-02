@@ -28,18 +28,19 @@ import type { Engine } from './engine.ts'
 import { newDoes, openPage, STILL_THERE_MS, type Orders, type SeveralNow } from './does.ts'
 import type { DayLooks, TimesLooks } from './days.ts'
 import type { HeapLooks, InboxLooks, LetterLooks } from './inbox.ts'
+import { GET_KAKITE, type WhichFile } from './found.ts'
 import type { PapersLooks } from './papers.ts'
 import { zoneHere } from './told-here.ts'
 
 /** Something they can open themselves. */
-export type Way = { says: string; does: () => void }
+export type Way = { says: string; does: () => void; isMain?: true }
 /** How the place they're in shows it. Each of these takes the place of the one before. */
 /** `first`: a job has just begun. `all`: several go on, and they want to see each. */
 export type GoesOnWhy = 'how far' | 'twice' | 'first' | 'all'
 export type Shows = {
-  /** It's done. Without `undo` there's no way back, or nothing to go back to. */
-  did: (says: string, undo?: () => void) => void
-  asks: (says: string, choices: { says: string; does: () => void }[]) => void
+  /** It's done. Without `undo` there's no way back, or nothing to go back to. `more`: a little more of the same. */
+  did: (says: string, undo?: () => void, more?: Way) => void
+  asks: (says: string, choices: readonly Way[]) => void
   tells: (says: string, way?: Way) => void
   /** A code to sign in: where it came. */
   code: (ways: readonly Way[]) => void
@@ -55,6 +56,8 @@ export type Shows = {
   heap: (its: HeapLooks, words: string) => void
   /** What one person or one company wrote. */
   letter: (its: LetterLooks, words: string) => void
+  /** Several files of one name. */
+  file: (its: WhichFile) => void
   /** What somebody attached. */
   papers: (its: PapersLooks, words: string) => void
   /** What's in their calendar. */
@@ -237,7 +240,8 @@ export function newSay(engine: Engine) {
           does: () => openPage(to),
         })
       }
-      shows.tells(taken.onTheMac ? 'That works in Kakite for Mac.' : 'That can’t be done here.')
+      if (taken.onTheMac) shows.tells('A web page can’t do that. The Mac app can.', GET_KAKITE)
+      else shows.tells('That can’t be done here.')
     }
     const pick = (its: NonNullable<typeof asked>, value: unknown) => {
       asked = undefined

@@ -21,6 +21,7 @@ import type { Facts } from '@kakite/core/now/now'
 import type { Offered } from '@kakite/core/now/offered'
 import type { Example, Hint } from '@kakite/core/now/offers'
 import type { Presses } from '@kakite/core/deeds/pressing'
+import type { FindsFiles, FoundFile, Opens } from '@kakite/core/files/found'
 import type { HeldHow, Leaving } from '@kakite/core/asking/held'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/asking/seeing'
 
@@ -328,7 +329,8 @@ export type Asked = {
   /** Where they were when they started asking for this, or with `now` where the cursor is by now. What belongs in their document goes there. */
   keepPlace: (job: string, now?: boolean) => void
   /** A file that was made for them. */
-  openFile: (file: InHand) => 'opened' | 'shown'
+  openFile: (file: InHand) => 'opened' | 'shown' | { among: FoundFile[] }
+  fileIsAt: (id: string, found: string) => Opens
   printFile: (file: InHand) => 'printed' | 'opened'
   shareFile: (file: InHand) => void
   /** What became of the one they opened from here, and what they changed in it. */
@@ -337,6 +339,8 @@ export type Asked = {
   looksOfFile: (file: InHand) => ArrayBuffer | null
   theirFile: (id: string) => { bytes: ArrayBuffer; picture?: ArrayBuffer } | null
   fileBecame: (id: string, its: string) => void
+  /** Files of theirs by their name. */
+  finds: (name: keyof FindsFiles, with_: unknown[]) => unknown
   /** Another app's boxes and buttons, one thing at a time. */
   presses: (name: keyof Presses, with_: unknown[]) => unknown
   /** They said yes to something here. */

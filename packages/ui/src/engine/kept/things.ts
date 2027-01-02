@@ -94,6 +94,12 @@ export function newThings(engine: Engine) {
       kept = person ? engine.asks.getQueryData<Kept>(keyOf(person)) : undefined
     return Object.values(kept?.apps ?? {}).filter(({ gone }) => !gone)
   }
+  /** What Kakite made for them or brought here, as far as this device knows. */
+  const filesNow = () => {
+    const person = engine.asks.getQueryData<Me>(ME)?.person?.id,
+      kept = person ? engine.asks.getQueryData<Kept>(keyOf(person)) : undefined
+    return Object.values(kept?.files ?? {}).filter(({ gone }) => !gone)
+  }
   const cardsNow = () => {
     const person = engine.asks.getQueryData<Me>(ME)?.person?.id
     return (person && engine.asks.getQueryData<Kept>(keyOf(person))?.cards) || {}
@@ -202,6 +208,7 @@ export function newThings(engine: Engine) {
     partsOf,
     jobNow,
     appsNow,
+    filesNow,
     cardNow,
     cardsNow,
     toCards: toCardsOf,

@@ -107,6 +107,17 @@ export function newQuestions(engine: Engine) {
         ...fromHere,
       })
     },
+    /** How a file of theirs looks that was found by its name. */
+    foundLooks(id: string) {
+      const { finds } = device()
+      return queryOptions({
+        queryKey: ['found-looks', id],
+        queryFn: finds ? () => finds.looks(id) : skipToken,
+        networkMode: 'always',
+        staleTime: Infinity,
+        gcTime: 0,
+      })
+    },
     /** "Gmail is signed in, in Zen." Only an app of its own can know it. */
     knownHere() {
       const { knows } = device()

@@ -37,6 +37,7 @@ import { newCamera } from './camera.ts'
 import { newOffers } from './offers.ts'
 import { newPresses } from './presses.ts'
 import { newForm } from './form.ts'
+import { newFound } from './found.ts'
 import { newQuestions } from './questions.ts'
 
 export type Engine = {
@@ -79,6 +80,7 @@ export type Engine = {
   live: ReturnType<typeof newLive>
   presses: ReturnType<typeof newPresses>
   /** The form in front of them that's being filled in. */ form: ReturnType<typeof newForm>
+  /** Files by their name. */ found: ReturnType<typeof newFound>
   questions: ReturnType<typeof newQuestions>
   lesson: ReturnType<typeof newLesson>
   /** From here on it's alive. What comes back ends it. */
@@ -125,6 +127,7 @@ export function newEngine(): Engine {
   engine.live = newLive(engine)
   engine.presses = newPresses(engine)
   engine.form = newForm(engine)
+  engine.found = newFound(engine)
   engine.questions = newQuestions(engine)
   engine.lesson = newLesson()
   engine.begin = () => {

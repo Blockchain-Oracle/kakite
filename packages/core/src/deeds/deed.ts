@@ -21,6 +21,7 @@ export type Deed = {
   /** Only our own code asks for it, by a rule. The AI never hears of it. */ byRule?: true
   takes: z.ZodObject
   said?: Said[]
+  /** The more exact sentences stand first, and the first one that fits counts. Without it, two that say different things are nobody's. */ isInOrder?: true
   /** Who carries it out: this computer, Kakite's own pages, the apps you connected, or it's one more of your things. */
   by: 'computer' | 'kakite' | 'apps' | 'kept'
   /** With `kept`: the thing it becomes. */ makes?: (what: never, at: At) => Change
@@ -37,6 +38,11 @@ export type ToDo = { deed: string; with: Record<string, unknown> }
 export type Did<Name extends string = string> = {
   said: string
   undo?: { does: Name; with: Record<string, unknown> }
+  /** A little more of the same, for somebody it isn't enough for. */ more?: {
+    says: string
+    does: Name
+    with: Record<string, unknown>
+  }
   /** All that's left is one press, and that needs their yes. */ holds?: Holds
   /** It can't be written there: nobody is signed in, or the page looks different. */ isShut?: true
 }

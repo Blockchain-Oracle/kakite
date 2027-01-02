@@ -2,12 +2,15 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
-import { lstat, mkdir, open, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { InHand, ItsNow } from '@kakite/core/device/device'
+import type { FoundFile, Opens } from '@kakite/core/files/found'
 import { A_KIND, canPrint, fileNameOf, runsWhenOpened } from '@kakite/core/kept/file'
-import { app, nativeImage, shell, ShareMenu } from 'electron'
+import { app, shell, ShareMenu } from 'electron'
+import { alone, drawn } from './drawn.ts'
+import { calledLike, pathOf, whichOne } from './find.ts'
 import { keep, kept } from './kept.ts'
 import { printThis } from './mac.ts'
 import { kakiteWindow } from './window.ts'
@@ -88,16 +91,34 @@ async function changedOf(id: string) {
 const others = (id: string) => Object.entries(kept().files ?? {}).filter(([its]) => its !== id)
 const remember = (id: string, it: Had) =>
   keep({ files: Object.fromEntries([...others(id), [id, it]].slice(-MOST_REMEMBERED)) })
-/** As the Mac knows it. */
-const whichOne = (path: string) =>
-  lstat(path).then(
-    ({ ino, birthtimeMs: born }) => ({ ino, born }),
-    () => undefined,
-  )
-
-export async function openFile(file: InHand): Promise<'opened' | 'shown'> {
+/** It isn't any more where they opened it. They can have put it into another folder, or into two. The Mac knows which one it is, whatever it's called, and otherwise they're asked. */
+async function whereNow(
+  { name, kind }: InHand,
+  had: Had,
+): Promise<{ path: string } | { among: FoundFile[] } | undefined> {
+  const all = await calledLike(name, kind)
+  for (const { path } of all) {
+    const its = await whichOne(path)
+    if (its?.ino === had.ino || (its && had.born && Math.abs(its.born - had.born) < NEARLY_MS)) return { path }
+  }
+  if (all.length < 2) return all[0]
+  return {
+    among: await Promise.all(
+      all.map(async ({ path, ...file }) => {
+        const bytes = await readFile(path).catch(() => undefined)
+        return { ...file, ...(bytes && digest(bytes) !== had.was && { isChanged: true as const }) }
+      }),
+    ),
+  }
+}
+export async function openFile(file: InHand): Promise<'opened' | 'shown' | { among: FoundFile[] }> {
   const { id, kind, bytes } = checked(file),
-    there = await liesThere(id),
+    had = kept().files?.[id],
+    was = await liesThere(id),
+    now = had && !was ? await whereNow(file, had) : undefined
+  if (now && 'among' in now) return now
+  if (had && now) remember(id, { ...had, path: now.path })
+  const there = now ? await liesThere(id) : was,
     path = there?.had.path ?? (await saveForThem(file))
   if (!there) remember(id, { path, was: digest(new Uint8Array(bytes)), ...(await whichOne(path)) })
   // It may be something of their own by now. They see what it is, and nothing is done to it.
@@ -106,6 +127,15 @@ export async function openFile(file: InHand): Promise<'opened' | 'shown'> {
       if (runsWhenOpened(kind)) throw error
     })
   return openThere(path, kind)
+}
+/** They said which one it is now. From here on it's that one. */
+export async function fileIsAt(id: string, found: string): Promise<Opens> {
+  const had = kept().files?.[id],
+    path = pathOf(found),
+    now = path && (await whichOne(path))
+  if (!had || !path || !now) return 'gone'
+  remember(id, { ...had, path, ...now })
+  return openThere(path, kindOf(path))
 }
 async function openThere(path: string, kind: string): Promise<'opened' | 'shown'> {
   if (!runsWhenOpened(kind) && !(await shell.openPath(path))) return 'opened'
@@ -146,9 +176,6 @@ export async function fileIsTheirs(id: string, isIt: boolean): Promise<void> {
   else keep({ files: Object.fromEntries(others(id)) })
 }
 
-/** How big its first page is drawn, and how clear. */
-const LOOK = { width: 1200, height: 1200 },
-  CLEAR = 82
 /** Which of theirs was handed over last. They can have changed it again since. */
 const handed = new Map<string, string>()
 export async function theirFile(id: string): Promise<{ bytes: ArrayBuffer; picture?: ArrayBuffer } | null> {
@@ -158,19 +185,8 @@ export async function theirFile(id: string): Promise<{ bytes: ArrayBuffer; pictu
   const looks = await drawn(theirs.path)
   return { bytes: alone(theirs.bytes), ...(looks && { picture: looks }) }
 }
-/** As the Finder shows it. The Mac draws it in a program of its own, so nothing in the file runs in here. */
-const drawn = (path: string) =>
-  nativeImage.createThumbnailFromPath(path, LOOK).then(
-    (it) => {
-      const looks = it.toJPEG(CLEAR)
-      return looks.length ? alone(looks) : undefined
-    },
-    () => undefined,
-  )
 export const looksOfFile = async (file: InHand): Promise<ArrayBuffer | null> =>
   (await drawn(await saveForNow(checked(file)))) ?? null
-/** Without the rest of the memory it lies in. */
-const alone = (bytes: Buffer) => new Uint8Array(bytes).buffer
 export function fileBecame(id: string, its: string): void {
   const had = kept().files?.[id],
     was = handed.get(id)

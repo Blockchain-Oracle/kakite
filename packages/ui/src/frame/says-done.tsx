@@ -2,7 +2,7 @@
 import { isDueKind } from '@kakite/core/kept/due'
 import { isRoutine } from '@kakite/core/kept/routine'
 import type { ReactNode } from 'react'
-import type { Shows } from '../engine/say.ts'
+import type { Shows, Way } from '../engine/say.ts'
 import type { useNote } from '../use/note.ts'
 import { FindsTime } from '../moments/finds-time.tsx'
 import { InForm } from '../moments/form.tsx'
@@ -18,6 +18,7 @@ import { Line } from '../moments/line.tsx'
 import { Several } from '../moments/several.tsx'
 import { TheirCode } from '../moments/their-code.tsx'
 import { ToConnect } from '../moments/to-connect.tsx'
+import { WhichFile } from '../moments/which-file.tsx'
 import { YourDay } from '../moments/your-day.tsx'
 
 export function showsInWindow(
@@ -27,12 +28,12 @@ export function showsInWindow(
 ): Shows {
   const close = () => say(null),
     look = (job: string) => say(<JobIn key={job} id={job} done={close} />),
-    asks = (says: string, choices: { says: string; does: () => void }[]) =>
+    asks = (says: string, choices: readonly Way[]) =>
       say(
         <Line
           key={says}
           says={says}
-          acts={choices.map((one) => ({ says: one.says, does: () => (close(), one.does()) }))}
+          acts={choices.map((one) => ({ ...one, does: () => (close(), one.does()) }))}
           stays="waits"
           gone={close}
         />,
@@ -48,9 +49,10 @@ export function showsInWindow(
     form: () => say(<InForm done={close} />),
     connects: (says, app) => say(<ToConnect says={says} app={app} done={close} />),
     asks,
-    did: (says, undo) => {
+    file: (its) => say(<WhichFile its={its} done={close} />),
+    did: (says, undo, more) => {
       close()
-      tell({ words: says, ...(undo && { undo }) })
+      tell({ words: says, ...(undo && { undo }), ...(more && { act: more }) })
     },
     code: (ways) => say(<TheirCode ways={ways} done={close} />),
     tells: (says, way) => {

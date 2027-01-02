@@ -47,6 +47,10 @@ mac:
   extendInfo:
     # In the Dock only while its window is open.
     LSUIElement: true
+    # Asked the first time somebody wants a file by its name, and never before. Without these words the Mac says no by itself.
+    NSDesktopFolderUsageDescription: Kakite looks for a file by its name when you ask for one. It looks at names and dates, and never inside.
+    NSDocumentsFolderUsageDescription: Kakite looks for a file by its name when you ask for one. It looks at names and dates, and never inside.
+    NSDownloadsFolderUsageDescription: Kakite looks for a file by its name when you ask for one. It looks at names and dates, and never inside.
     NSCameraUsageDescription: Kakite sees you sign. The camera is on only while you sign.
     NSAudioCaptureUsageDescription: Kakite hears the people in your call, and signs what they say. It keeps no sound.
     NSMicrophoneUsageDescription: Kakite hears whoever is in front of you, and signs what they say. If you ask it to, it listens for your door too. It keeps no sound.

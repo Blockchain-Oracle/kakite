@@ -17,7 +17,18 @@ import {
 import { ourMicrophone, putMicrophoneIn, takeMicrophoneOut, useMicrophone } from './acts/microphone.ts'
 import { doHere, ITS_NAME } from './does.ts'
 import { factsNow } from './facts.ts'
-import { fileBecame, fileIsTheirs, fileNow, looksOfFile, openFile, printFile, shareFile, theirFile } from './files.ts'
+import {
+  fileBecame,
+  fileIsAt,
+  fileIsTheirs,
+  fileNow,
+  looksOfFile,
+  openFile,
+  printFile,
+  shareFile,
+  theirFile,
+} from './files.ts'
+import { finds } from './find.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
 import { mark, scrolled, signs } from './held.ts'
 import { keep, kept } from './kept.ts'
@@ -352,6 +363,8 @@ const answers: {
     if (!kakiteWindow()?.isFocused()) await keepPlace(job, isNow)
   },
   openFile,
+  fileIsAt,
+  finds: (name, with_) => (finds[name] as (...with_: unknown[]) => unknown)(...with_),
   printFile,
   shareFile,
   fileNow,

@@ -14,9 +14,15 @@ const what = z.string().trim().min(1).max(2_000)
 /** Undo says exactly which time it means. */
 const which = z.string().max(80).optional().describe('Leave it out')
 
-/** "Louder" is so much louder, and "softer" so soft. */
-const A_STEP = 15,
-  SOFT = 45
+/** "Louder" is so much louder. */
+const A_STEP = 15
+/** Said without how much: first so soft, and then that much more each time. */
+const SOFT = 45,
+  SOFTER = 20,
+  SOFTEST = 100
+export const softerThan = (was: number) => (was ? Math.min(SOFTEST, was + SOFTER) : SOFT)
+/** "A little more" stands there as long as there is any. */
+export const canBeSofter = (now: number) => now < SOFTEST
 const THE_SOUND = '(it|the sound|the volume|my volume|the computer|my computer)',
   ALL = '(it|everything|the screen|my screen|my mac|the computer|my computer)',
   OPEN = '(open up|open|launch|bring up|pull up|go to|switch to|start)',
@@ -77,15 +83,21 @@ export const COMPUTER = {
     by: 'computer',
     says: 'Make the screen softer',
     said: [
+      { words: ['make (the|my) screen [(a bit|a little)] (softer|warmer|dimmer)', 'softer screen'] },
+      // In a chat that's for whoever they write to.
       {
-        with: { how: SOFT },
-        words: ['make (the|my) screen (softer|warmer|dimmer)', 'softer screen', 'my eyes are tired'],
+        words: [
+          'my eyes (hurt|ache|are tired|are sore|are burning)',
+          '(the|my) screen is too bright',
+          '(the|my) screen hurts my eyes',
+        ],
+        noVerb: true,
       },
       { with: { how: 0 }, words: ['make (the|my) screen normal [again]', 'normal screen'] },
     ],
     tells:
       'Make the whole screen warmer and dimmer, for tired eyes. "how": 0 is how it always is, 100 is as soft as it gets. 45 is a good start.',
-    takes: z.strictObject({ how: percent }),
+    takes: z.strictObject({ how: percent.optional() }),
   },
   dark: {
     by: 'computer',

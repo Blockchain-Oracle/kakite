@@ -29,6 +29,7 @@ import {
 import { LOOKOUT } from './10/lookout.ts'
 import { REMIND } from './10/remind.ts'
 import { EVENING } from './10/evening.ts'
+import { FIND } from './10/find.ts'
 import { PEOPLE } from './10/people.ts'
 import { SIGNED_FORM } from './9b/form.ts'
 
@@ -150,6 +151,7 @@ export default {
   ...PEOPLE,
   ...SIGNED_FORM,
   ...EVENING,
+  ...FIND,
   done: then([timer(NOW, SOON, 8)], isThere(false), sees('minutes are over')),
   near: then([], isThere(true), async (it) => {
     // A page only knows it from what they do in it.

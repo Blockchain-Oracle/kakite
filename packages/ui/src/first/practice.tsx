@@ -234,6 +234,7 @@ function DoesIt({ said, back, next, cannot }: Doing) {
       letter: cannot,
       heap: cannot,
       papers: cannot,
+      file: cannot,
       form: cannot,
       day: cannot,
       times: cannot,

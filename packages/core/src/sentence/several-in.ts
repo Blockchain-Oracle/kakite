@@ -21,6 +21,7 @@ const ALONE: ReadonlySet<DeedName> = new Set([
   'answer',
   'code',
   'fill_in',
+  'file',
 ])
 const ENDS = /,?(?:\s+(?:please|now|for me|thanks|thank you))?[\s,;.!?]*$/i,
   JOINS = /^(?:and then|and also|and|then|also)\s+/i,

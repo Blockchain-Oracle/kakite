@@ -14,10 +14,14 @@ import { Attached } from '@kakite/ui/moments/papers'
 import { Several } from '@kakite/ui/moments/several'
 import { TheirCode } from '@kakite/ui/moments/their-code'
 import { ToConnect } from '@kakite/ui/moments/to-connect'
+import { WhichFile } from '@kakite/ui/moments/which-file'
 import { YourDay } from '@kakite/ui/moments/your-day'
 import { createElement, type ReactNode } from 'react'
 import { undoes, type Act } from '@kakite/ui/moments/line'
 import type { Line } from './shown.ts'
+
+/** They look if it's enough, and then press. */
+const MORE_MS = 12_000
 
 type Notch = {
   says: (says: string, more?: Partial<Line>) => void
@@ -28,13 +32,13 @@ type Notch = {
   /** It was meant as words after all. */ instead: Act[]
 }
 export const showsAtNotch = ({ says, hang, next, look, begun, instead }: Notch): Shows => ({
-  did: (what, undo) =>
+  did: (what, undo, more) =>
     says(what, {
-      stays: 'long',
-      acts: [...(undo ? [undoes(undo)] : []), ...instead],
-      done: Boolean(undo) && !instead.length,
+      ...(more ? { lasts: MORE_MS } : { stays: 'long' }),
+      acts: [...(more ? [more] : []), ...(undo ? [undoes(undo)] : []), ...instead],
+      done: Boolean(undo) && !instead.length && !more,
     }),
-  asks: (what, choices) => says(what, { stays: 'waits', acts: choices }),
+  asks: (what, choices) => says(what, { stays: 'waits', acts: [...choices] }),
   tells: (what, way) => says(what, { stays: way ? 'waits' : 'long', acts: way ? [way, ...instead] : instead }),
   code: (ways) => hang(createElement(TheirCode, { ways, done: next })),
   kept: (one, undo) =>
@@ -48,6 +52,7 @@ export const showsAtNotch = ({ says, hang, next, look, begun, instead }: Notch):
   several: (its) => hang(createElement(Several, { its, done: next })),
   inbox: (its, words) => hang(createElement(Inbox, { its, words, look, begun, done: next })),
   letter: (its, words) => hang(createElement(LetterFrom, { its, words, look, begun, done: next })),
+  file: (its) => hang(createElement(WhichFile, { its, done: next })),
   heap: (its, words) => hang(createElement(Heap, { its, words, begun, done: next })),
   papers: (its, words) => hang(createElement(Attached, { its, words, look, begun, done: next })),
   day: (its, words) => hang(createElement(YourDay, { its, words, done: next })),
