@@ -67,6 +67,11 @@
     0 0 0 5px var(--paper),
     inset 0 0 0 2px var(--soft);
 }
+.talk-person .face[data-unknown='n'] {
+  background: #55635f;
+  color: #fff;
+  box-shadow: 0 0 0 5px var(--paper);
+}
 .talk-person[data-free] .face {
   background: none;
   border: 2.5px dashed var(--soft);
@@ -392,33 +397,6 @@
   box-shadow: none;
 }
 
-/* ---------- they type on this computer ---------- */
-.they-type {
-  flex: none;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin: 0 0 12px;
-  padding: 6px 6px 6px 18px;
-  border-radius: 18px;
-  background: var(--paper);
-  box-shadow: 0 0 0 0.5px var(--line);
-}
-.they-type input {
-  flex: 1;
-  min-width: 0;
-  background: none;
-  font: 400 21px var(--yours);
-  outline: 0;
-}
-.they-type-shut {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-}
-
 @container (max-height: 640px) {
   .talk-laid li:nth-child(n + 3) {
     display: none;
@@ -441,13 +419,3 @@
   }
 }
 /* On a phone the places are at the bottom, over the page. */
-/* In a low window every line counts, and the words say by themselves what they are. */
-@media (max-height: 720px), (max-width: 719px) {
-  .talk-while > h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}

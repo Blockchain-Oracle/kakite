@@ -1,6 +1,7 @@
 // What stands on the stage besides the talk itself: whether you type, what Kakite answered you, whether they show a sign, and where the talk's own page is.
 // The notch draws the black and the window draws what's under it. They're two pages, so both read it here.
 import { newStore } from '@kakite/core/store'
+import type { TheyDo } from '@kakite/core/talk/what-stands'
 import type { Page } from '@kakite/core/talk/who-stands-where'
 import type { Engine } from './engine.ts'
 import type { Way } from './say.ts'
@@ -19,7 +20,7 @@ export type Answer = {
 export type Black = { left: number; right: number; bottom: number }
 type OnStage = {
   /** The line to type in is open. */ isTyping?: boolean | undefined
-  isTheirSign?: boolean | undefined
+  theirs?: TheyDo | undefined
   answer?: Answer | undefined
 }
 
@@ -33,12 +34,12 @@ export function newStage(engine: Engine) {
   let stopsTrying: (() => void) | undefined
 
   /** `is`: nothing said means the other way round, as a button does it. */
-  const types = (is = !on.now().isTyping) => put({ isTyping: is, isTheirSign: undefined })
+  const types = (is = !on.now().isTyping) => put({ isTyping: is, theirs: undefined })
   /** Somebody who talks shows a sign to your camera. It's read once, and stands there as theirs. */
   function theySign(is = true) {
     stopsTrying?.()
     stopsTrying = undefined
-    put({ isTheirSign: is || undefined, isTyping: false })
+    put({ theirs: is ? { is: 'their sign' } : undefined, isTyping: false })
     const { talk } = engine.room.here.now()
     if (!is || !talk) return
     stopsTrying = talk.tries((words) => {
@@ -47,17 +48,34 @@ export function newStage(engine: Engine) {
     })
   }
 
+  /** They'd rather type, on this computer. */
+  function theyType(is = on.now().theirs?.is !== 'they type') {
+    theySign(false)
+    if (is) put({ theirs: { is: 'they type' } })
+  }
+  /** They learn a sign from you. Empty: you still pick which one. */
+  function teaches(words: string | undefined) {
+    theySign(false)
+    const its = words?.trim()
+    if (its !== undefined)
+      put({ theirs: { is: 'they learn', words: its.charAt(0).toLocaleUpperCase() + its.slice(1) } })
+  }
+  engine.me.whenLeft(() => theySign(false))
+
   return {
     on,
     page,
     black,
     types,
     theySign,
+    theyType,
+    teaches,
     answers: (answer: Answer | undefined) => put({ answer }),
-    /** A new talk, or none any more. */
+    /** A new talk, or none any more. What they asked to be shown, or wanted to type, they asked before there was one. */
     begins() {
+      const { theirs } = on.now()
       theySign(false)
-      on.set({})
+      on.set({ theirs: theirs?.is === 'their sign' ? undefined : theirs })
     },
   }
 }

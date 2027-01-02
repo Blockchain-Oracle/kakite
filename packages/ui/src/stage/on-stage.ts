@@ -2,7 +2,7 @@
 import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Talk } from '@kakite/core/talk/talk'
 import { isTalkBusy, onItsWay, whatStands, YOURS } from '@kakite/core/talk/what-stands'
-import { labelOf } from '@kakite/core/talk/who-gets-it'
+import { labelOf, THEM } from '@kakite/core/talk/who-gets-it'
 import { useState } from 'react'
 import { useBriefly, useStays } from '../parts/stays.ts'
 import { useHands, useHandsNow } from '../use/hands.ts'
@@ -15,6 +15,7 @@ import { useTrouble } from './use-trouble.ts'
 
 /** "Said out loud" stands there so long. */
 const SAID_MS = 1_300,
+  /** "To Daniel again", after Kakite has answered. */ BACK_MS = 5_000,
   /** Long enough to read that your camera went off, and what brings it back. */ WENT_OFF_MS = 4_200
 
 export type OnStage = ReturnType<typeof useOnStage>
@@ -23,7 +24,7 @@ export function useOnStage(talk: Talk) {
     now = useNow(talk),
     { stopped, isOnlyHeard = false } = useTalk(),
     gets = useStore(engine.whoGets.gets),
-    { isTyping = false, isTheirSign = false, answer } = useStore(engine.stage.on),
+    { isTyping = false, theirs, answer } = useStore(engine.stage.on),
     { seats, isNaming } = useTable(talk, now),
     its = useHands(),
     hands = its?.talk === talk ? its.hands : undefined,
@@ -49,17 +50,30 @@ export function useOnStage(talk: Talk) {
     hasAnswer: Boolean(answer),
     isNaming,
     hasTrouble: Boolean(trouble),
-    isTheirSign,
+    theirs,
     signsAt: signs && signs.phase !== 'done' ? signs.at : undefined,
     hasGoneOff: justWentOff && !isBusy,
     ...(isSaidNow && last?.by === 'you' && last.is === 'said' && { justSaid: last }),
   })
+  // Kakite has answered. It says that your words are theirs again until they're sure to have seen it, and never before the answer was signed.
+  const isAfter = gets.to === 'people' && Boolean(gets.after),
+    isAnswering = useStays(isAfter && (signs?.phase === 'coming' || signs?.phase === 'signing'), BACK_MS),
+    isJustBack = useBriefly(isAfter, BACK_MS),
+    isBack = isAfter && (isAnswering || isJustBack),
+    isTheirSign = stands.is === 'their sign',
+    /** Hands in the picture that nobody hears: you pick what they learn, or it's theirs. */ learns =
+      stands.is === 'they learn' ? stands : undefined
   return {
     talk,
     now,
     stands,
     /** It's yours to say something. */ isYours: YOURS.includes(stands.is),
-    /** At your picture. */ label: labelOf(gets, names, there.length),
+    /** At your picture. */ label:
+      isTheirSign || learns?.words
+        ? THEM
+        : labelOf(learns ? { to: 'kakite', at: 'waits', wasOff: false } : gets, names, there.length, isBack),
+    /** How the label looks. */ whose: isTheirSign || learns?.words ? 'them' : learns ? 'kakite' : gets.to,
+    isBack,
     gets,
     names,
     seats,

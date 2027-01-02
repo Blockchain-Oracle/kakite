@@ -14,7 +14,6 @@ import {
   Video,
   type LucideIcon,
 } from 'lucide-react'
-import { lesson } from '../use/phrases.ts'
 import { useEngine } from '../use/provider.tsx'
 import { Face } from '../parts/face.tsx'
 import type { Engine } from '../engine/engine.ts'
@@ -23,7 +22,6 @@ import { toSign } from './to-sign.ts'
 
 /** It's over. What's asked about the words comes after. */
 export function ends(engine: Engine) {
-  lesson.set(undefined)
   engine.stage.theySign(false)
   engine.room.here.now().talk?.end()
 }

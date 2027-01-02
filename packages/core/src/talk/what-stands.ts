@@ -9,6 +9,8 @@ export type Mine = {
   /** They're down, and what they said is being read. */ isRead: boolean
   /** As much of it as is there already. */ words: string
 }
+/** What they do themselves: they show a sign to your camera, they type on this computer, or they learn a sign from you. Empty: which one isn't picked yet. */
+export type TheyDo = { is: 'their sign' } | { is: 'they type' } | { is: 'they learn'; words: string }
 export type Seen = {
   now: Pick<TalkNow, 'lines' | 'taken' | 'wants' | 'deaf' | 'getting' | 'missed'>
   gets: Gets
@@ -18,7 +20,7 @@ export type Seen = {
   /** Kakite has answered you, and it stands there. */ hasAnswer?: boolean
   /** They're saying who they are, one after the other. */ isNaming?: boolean
   /** Something isn't right. */ hasTrouble?: boolean
-  /** They show a sign to your camera. */ isTheirSign?: boolean
+  theirs?: TheyDo | undefined
   /** Which sentence the signer is at. */ signsAt?: number | undefined
   /** It has just been said, and stands there for a moment still. */ justSaid?: Yours | undefined
   /** Nobody signed for a while, so your camera went off just now, and nobody says anything. */ hasGoneOff?: boolean
@@ -36,7 +38,7 @@ export type WhatStands =
   | { is: 'yours'; line: Yours }
   | { is: 'taken'; words: string; isBegun: boolean }
   | { is: 'your turn' }
-  | { is: 'their sign' }
+  | TheyDo
   | { is: 'names' }
   /** Your camera went off by itself. What brings it back stands there for a moment (rule 39). */
   | { is: 'went off' }
@@ -57,13 +59,15 @@ export function whatStands(seen: Seen): WhatStands {
       words: gets.at === 'asks' ? mine.words || (gets.words ?? '') : '',
     }
   if (gets.to === 'nobody') return { is: 'whose', words: gets.words ?? mine.words }
+  // Hands that go up now pick a sign, or try one.
+  if (seen.theirs?.is === 'they learn') return seen.theirs
   // What you sign now comes before everything else that's yours, also before what's still being said.
   if (mine.isUp) return { is: 'signs', words: mine.words }
   if (now.taken) return { is: 'taken', ...now.taken }
   if (going) return { is: 'yours', line: going }
   if (mine.isRead) return { is: 'signs', words: mine.words }
   if (gets.waits || now.wants) return { is: 'your turn' }
-  if (seen.isTheirSign) return { is: 'their sign' }
+  if (seen.theirs) return seen.theirs
   if (justSaid) return { is: 'yours', line: justSaid }
   if (seen.hasAnswer && gets.after) return { is: 'answer' }
   if (seen.isStopped) return { is: 'stopped' }
@@ -86,6 +90,8 @@ export const ABOVE: readonly WhatStands['is'][] = [
   'taken',
   'your turn',
   'their sign',
+  'they type',
+  'they learn',
 ]
 /** It's yours, so your picture is a little larger. */
 export const YOURS: readonly WhatStands['is'][] = ['asks', 'whose', 'signs', 'yours', 'taken', 'your turn']

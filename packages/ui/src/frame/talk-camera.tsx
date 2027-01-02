@@ -12,10 +12,6 @@ import { CameraFrame } from '../moments/lid.tsx'
 import { NoCamera, Opening, seesNothing, troubleIn } from '../moments/camera-trouble.tsx'
 import { useEngine } from '../use/provider.tsx'
 
-/** Somebody learns a sign: what the camera is for then. */
-export const THEY_TRY = { signing: 'Watching', waiting: 'Now you try. I’m watching.' },
-  THEY_LEARN = { signing: 'Watching', waiting: 'Sign what they should learn' }
-
 /** What stands beside the picture: while they sign, and while they don't. */
 type SaysThere = { signing: ReactNode; waiting: ReactNode }
 export function TalkCamera({

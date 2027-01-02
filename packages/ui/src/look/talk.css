@@ -316,53 +316,6 @@
   bottom: 50px;
 }
 
-/* somebody is shown a sign: they stand big, and the words say what it means */
-/* On a small screen the words and the buttons scroll, and the signer keeps its room. */
-.talk > .talk-lesson {
-  display: grid;
-  flex: 0 1 auto;
-  align-content: start;
-  gap: 16px;
-  min-height: 96px;
-  padding: 8px 6px 4px;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-}
-.talk-lesson h2:focus {
-  outline: none;
-}
-.talk-lesson h2 {
-  font-size: clamp(34px, 4.6vw, 54px);
-  font-weight: 640;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-}
-.talk-lesson p {
-  padding-top: 8px;
-  font-size: 22px;
-  line-height: 1.35;
-  color: var(--soft);
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-.talk-lesson .talk-type {
-  margin: 0;
-}
-.talk:has(> .talk-lesson) > .talk-room {
-  flex: 1 0 0;
-  min-height: 0;
-}
-.talk:has(> .talk-lesson) > .talk-room:has(.talk-signer) {
-  min-height: min(var(--room), 34dvh);
-}
-.talk:has(> .talk-lesson) .talk-signer {
-  flex: 1 1 0;
-}
-.talk:has(> .talk-lesson[data-flat]) :is(.talk-lesson > [role='status'], .talk-signer) {
-  rotate: 180deg;
-}
-
 /* your words, as big as the screen */
 .big-page {
   position: fixed;
@@ -1268,18 +1221,8 @@ body:has(.door-over li + li) .note {
   .big-foot .btn {
     flex: 1 1 auto;
   }
-  .talk-lesson {
-    gap: 12px;
-  }
-  .talk-lesson .btn {
-    padding-inline: 12px;
-  }
   .talk[data-empty] > .talk-room:not(:has(.talk-signer)) {
     min-height: 0;
-  }
-  .talk-lesson p {
-    padding-top: 4px;
-    font-size: 19px;
   }
   .talk-words li {
     font-size: 19px;
@@ -1314,9 +1257,6 @@ body:has(.door-over li + li) .note {
   }
   .talk-words li[data-last] > p:first-of-type {
     font-size: 24px;
-  }
-  .talk-lesson h2 {
-    font-size: 27px;
   }
 }
 

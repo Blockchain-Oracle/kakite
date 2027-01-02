@@ -14,7 +14,7 @@ export function Missed({ on: { talk, now } }: { on: OnStage }) {
     /** It was so little that whoever signs just goes through it. */ these = missed.is === 'again' ? missed.these : []
   return (
     <section className="talk-while" aria-label="What you missed">
-      <h2>What you missed</h2>
+      <h2>What you missed, from the beginning</h2>
       {missed.is !== 'again' && (
         <p className="talk-short" role="status" dir="auto">
           {missed.is === 'here'

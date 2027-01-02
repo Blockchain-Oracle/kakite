@@ -55,11 +55,5 @@ export function sayBig(engine: Engine, { words, starter }: Pick<Phrase, 'words' 
   big.set({ words, voice, writes: starter === 'write' })
 }
 
-/** Somebody in front of you learns a sign. Empty: what they learn isn't picked yet. */
-export const lesson = newStore<string | undefined>(undefined)
-
 /** Whoever sits here next sees none of it. */
-whenLeft(() => {
-  big.set(undefined)
-  lesson.set(undefined)
-})
+whenLeft(() => big.set(undefined))

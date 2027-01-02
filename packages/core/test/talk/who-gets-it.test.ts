@@ -24,7 +24,8 @@ test('78: your key, one question, its answer, and then it’s theirs again', () 
   assert.deepEqual(after(KEY), { to: 'kakite', at: 'waits', wasOff: false })
   assert.equal(after(KEY, { is: 'hands up' }).to, 'kakite')
   const answered = after(KEY, { is: 'hands up' }, { is: 'asks', words: 'What time is it?' }, { is: 'answered' })
-  assert.deepEqual(answered, { to: 'people', after: { wasOff: false } })
+  // What you asked stays over the answer, so you see what it understood.
+  assert.deepEqual(answered, { to: 'people', after: { wasOff: false, words: 'What time is it?' } })
   assert.deepEqual(getsAfter(answered, { is: 'goes on' }), PEOPLE_GET_IT)
 })
 test('78: your camera is off, and the key still means only Kakite. Afterwards it’s known that it was off', () => {
@@ -80,6 +81,9 @@ test('the label always says who gets it', () => {
     [after({ ...KEY, isBusy: true }), ['Daniel'], 1, NOBODY_YET],
   ] as const)
     assert.equal(labelOf(gets, names, many), says)
+  assert.equal(labelOf(PEOPLE_GET_IT, ['Daniel'], 1, true), 'To Daniel again')
+  assert.equal(labelOf(PEOPLE_GET_IT, [], 1, true), 'Out loud again')
+  assert.equal(labelOf(after(KEY), ['Daniel'], 1, true), ONLY_KAKITE)
   assert.equal(nextGoes(['Daniel'], 1), 'What you sign next goes to Daniel.')
   assert.equal(nextGoes([], 1), 'What you sign next is said out loud.')
 })

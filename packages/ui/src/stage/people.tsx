@@ -26,12 +26,8 @@ export function People({ on: { talk, now, stands, seats, isNaming } }: { on: OnS
     return () => sees.disconnect()
   }, [])
   const last = now.lines.findLast((one): one is Theirs => one.by === 'them'),
-    // Who talks now. And while somebody signs it to you, whoever it was that said this.
-    talking = last?.isDraft
-      ? last.voice
-      : now.turn === 'signing' && stands.is === 'theirs'
-        ? stands.lines[0]?.voice
-        : undefined,
+    // Who talks now. And as long as their words stand in the black, whoever it was that said them.
+    talking = last?.isDraft ? last.voice : stands.is === 'theirs' ? stands.lines[0]?.voice : undefined,
     // One of them is new: "Who's this?" says it. Several are, and then it says which of them said what.
     unknown = seats.filter(({ name }) => !name).length,
     step = Math.min(STEP, width / Math.max(1, many)),
@@ -47,6 +43,7 @@ export function People({ on: { talk, now, stands, seats, isNaming } }: { on: OnS
         <OneSeat
           key={isSeated(seat)}
           seat={seat}
+          n={unknown > 1 ? now.people.find(({ id }) => id === seat.id)?.n : undefined}
           called={seat.name ?? (unknown > 1 ? nameHere(seat) : 'Who’s this?')}
           style={at(i)}
           isOn={seat.id !== undefined && seat.id === talking}
@@ -73,6 +70,7 @@ export function People({ on: { talk, now, stands, seats, isNaming } }: { on: OnS
 
 function OneSeat({
   seat,
+  n,
   called,
   style,
   isOn,
@@ -85,6 +83,7 @@ function OneSeat({
   isMe,
 }: {
   seat: Seat
+  /** Nobody has said who it is, and there are several like that. */ n: number | undefined
   called: string
   style: CSSProperties
   isOn: boolean
@@ -138,8 +137,8 @@ function OneSeat({
           {seat.name ? (
             <Face name={seat.name} />
           ) : (
-            <span className="face" data-unknown="" aria-hidden>
-              ?
+            <span className="face" data-unknown={n ? 'n' : ''} aria-hidden>
+              {n ?? '?'}
             </span>
           )}
           <b dir="auto">{called}</b>

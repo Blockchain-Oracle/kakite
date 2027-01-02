@@ -5,7 +5,6 @@ import { useEffect, type ComponentType } from 'react'
 import { KeepsGoing } from './use/keeps-going.ts'
 import type { Engine } from './engine/engine.ts'
 import { useKeepPhone } from './use/phone-camera.ts'
-import { lesson } from './use/phrases.ts'
 import { stopPlayed } from './data/played.ts'
 import { usePlayed } from './use/played.ts'
 import { FirstVisit } from './first/first-visit.tsx'
@@ -76,7 +75,7 @@ function Here() {
       inside: [what],
       go,
     } = useWhere(),
-    { deeds } = useEngine(),
+    { deeds, stage } = useEngine(),
     isPlays = place === 'in-person' && what === 'plays',
     isInFront = place === 'in-person' && what !== 'phrases' && !isPlays
   const { Page, title } = PLACES[place]
@@ -84,10 +83,10 @@ function Here() {
   useKeepPhone()
   useConnectedBack()
   useEffect(() => deeds.goesBy(go), [deeds, go])
-  // Somebody was being shown a sign. In another place nobody is in front of you any more, and over a link their hands would speak.
+  // They were typing, or learning a sign. In another place nobody is in front of you any more.
   useEffect(() => {
-    if (!isInFront) lesson.set(undefined)
-  }, [isInFront])
+    if (!isInFront) stage.theySign(false)
+  }, [isInFront, stage])
   // What nobody can see being signed is over. A tab has its small window, and goes on beside anything.
   const { its, comes, small } = usePlayed(),
     isUnseen = !isPlays && Boolean(comes ?? its) && !(its?.from === 'tab' && small)

@@ -6,13 +6,14 @@ import type { OnStage } from './on-stage.ts'
 const SIDES = ['left', 'right'] as const
 export function You({ on, isCorner }: { on: OnStage; isCorner: boolean }) {
   const { sharing } = useAudience(),
-    { turn, hands, label, gets, isTheirSign } = on
+    { turn, hands, label, whose, isBack } = on
   return (
     <div
       className="stage-you"
       data-corner={isCorner ? '' : undefined}
       data-up={turn?.begun ? '' : undefined}
-      data-gets={gets.to}
+      data-gets={whose}
+      data-back={isBack ? '' : undefined}
     >
       {/* Whoever sees your screen sees you already, or shouldn't. */}
       {turn?.picture && !sharing && <Shown picture={turn.picture} />}
@@ -29,7 +30,7 @@ export function You({ on, isCorner }: { on: OnStage; isCorner: boolean }) {
           />
         ))}
       <span className="stage-gets" role="status">
-        {isTheirSign ? 'Them' : label}
+        {label}
       </span>
     </div>
   )

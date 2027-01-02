@@ -82,11 +82,6 @@ export function Stage({
                   It’s me again
                 </button>
               )}
-              {size === 'page' && at.picture.who === 'signer' && hands && now.people.length < 2 && (
-                <button type="button" className="stage-their-sign" onClick={() => engine.stage.theySign()}>
-                  They want to sign
-                </button>
-              )}
             </div>
           )}
           <div className="stage-words" data-is={stands.is}>

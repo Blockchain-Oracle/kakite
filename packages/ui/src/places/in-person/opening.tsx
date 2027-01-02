@@ -1,5 +1,6 @@
 // Before a conversation. What this place is for, and two ways to begin it. Nobody is heard and your camera is off until you press one of them.
 import { Ear, Hand, Keyboard, User, VideoOff, type LucideIcon } from 'lucide-react'
+import type { Keeps } from '@kakite/core/ways'
 import { whichDay } from '@kakite/core/when'
 import { useRef, useState } from 'react'
 import { stopPlayed } from '../../data/played.ts'
@@ -16,11 +17,17 @@ import { useMe, useWays } from '../../use/me.ts'
 import { useEngine } from '../../use/provider.tsx'
 import { useSecondsLeft } from '../../use/signing.ts'
 
+/** What they chose in You decides what becomes of the words. */
+const STAYS: Record<Keeps, string> = {
+  ask: 'At the end you choose if it stays.',
+  always: 'It stays in your Library.',
+  never: 'At the end it’s gone.',
+}
 type How = 'signs' | 'listens' | 'types'
 export function Opening() {
   const engine = useEngine(),
     page = useRef<HTMLElement>(null),
-    { knowsTalks } = useWays(),
+    { knowsTalks, keeps } = useWays(),
     hasCamera = useCamera().yes,
     left = useSecondsLeft(),
     isSpent = isUsedUp(left),
@@ -49,7 +56,7 @@ export function Opening() {
           </span>
         </div>
         <h1>They’re here with you.</h1>
-        <p>You {canSign ? 'sign' : 'type'}, and they hear it. They talk, and somebody signs it to you.</p>
+        <p>You {canSign ? 'sign' : 'type'}, and they hear it. They talk, and you see it signed.</p>
         <Begins
           Icon={Hand}
           says="Start"
@@ -62,6 +69,11 @@ export function Opening() {
           more="You only watch. Your camera stays off."
           does={() => begins('listens')}
         />
+        <p className="talk-know">
+          What’s said is written down. {STAYS[keeps]} I keep no video.
+          <br />
+          The signer is made by a computer. Nobody is watching you.
+        </p>
       </div>
       {!canSign && (
         <TypeInstead

@@ -134,6 +134,11 @@
   background: #fff;
   color: #0c1214;
 }
+/* Kakite has answered. From now on they hear you again, and it can't be overlooked. */
+[data-back] > .stage-gets {
+  background: #0c1214;
+  box-shadow: 0 0 0 2.5px #fff;
+}
 [data-gets='nobody'] > .stage-gets {
   background: #2a2e2f;
   color: #dfe5e4;
@@ -156,8 +161,8 @@
 }
 .stage-their-sign {
   position: absolute;
-  left: 10px;
-  top: 10px;
+  right: 12px;
+  bottom: 12px;
   min-height: 40px;
   padding: 0 14px;
   border-radius: 12px;
@@ -166,17 +171,10 @@
   font: 600 16px var(--says);
   backdrop-filter: blur(10px);
 }
-.stage-their-sign[data-back] {
-  inset: auto 12px 12px auto;
-}
-.stage-picture:has(> [data-back]) .stage-gets {
+.stage-picture:has(> .stage-their-sign) .stage-gets {
   left: 14px;
   bottom: 14px;
   translate: none;
-}
-/* Nobody's face is under it. */
-.on-stage[data-tall] .stage-their-sign:not([data-back]) {
-  inset: auto auto 10px 10px;
 }
 .stage-their-sign:hover {
   background: #12191ae0;

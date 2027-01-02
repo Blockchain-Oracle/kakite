@@ -146,3 +146,14 @@ test('your camera went off by itself: what brings it back stands there, until so
   assert.equal(sees({ hasGoneOff: true, mine: UP }).is, 'signs')
   assert.equal(sees({ hasGoneOff: true, isStopped: true }).is, 'stopped')
 })
+test('they type, or learn a sign: it stays there while they do, and your hands still come first', () => {
+  const lines = [them('one')],
+    types = { is: 'they type' } as const,
+    learns = { is: 'they learn', words: 'Thank you' } as const
+  assert.deepEqual(sees({ now: { lines }, theirs: types }), types)
+  assert.equal(sees({ now: { lines }, theirs: types, mine: UP }).is, 'signs')
+  // Hands that go up while they learn are the ones that try it. Nobody hears them.
+  assert.deepEqual(sees({ now: { lines }, theirs: learns, mine: UP }), learns)
+  // Your key still means only Kakite (rule 78).
+  assert.equal(sees({ now: { lines }, theirs: learns, gets: { to: 'kakite', at: 'waits', wasOff: false } }).is, 'asks')
+})

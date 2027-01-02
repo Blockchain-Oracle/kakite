@@ -89,7 +89,7 @@ export function TypesHere({
 }
 
 /** The shape over the screen has no keyboard of its own. As long as somebody types in it, it does. */
-function useTypesAtNotch() {
+export function useTypesAtNotch() {
   useEffect(() => {
     const { takesKeys } = device()
     takesKeys?.(true)

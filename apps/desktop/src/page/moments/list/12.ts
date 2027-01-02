@@ -193,7 +193,15 @@ export default {
     await press('Person 3')
     await later(500)
   }),
-  show: desk(({ press }) => press('They want to sign')),
+  show: desk(({ press }) => press('Let them sign')),
+  theytype: desk(({ press }) => press('Let them type')),
+  teach: desk(({ press }) => press('Show them a sign')),
+  learns: desk(async ({ press }) => {
+    await press('Show them a sign')
+    await press('Thank you')
+    await later(900)
+  }),
+  nonames: table(),
   missed: table(({ press }) => press('What did I miss?')),
   end: desk(async (it) => {
     await signs(it, YES)

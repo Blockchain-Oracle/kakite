@@ -19,6 +19,8 @@ const STAYS: readonly WhatStands['is'][] = [
   'yours',
   'your turn',
   'their sign',
+  'they type',
+  'they learn',
   'names',
   'went off',
   'deaf',

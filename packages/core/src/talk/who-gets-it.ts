@@ -5,7 +5,7 @@ export type Gets =
   | {
       to: 'people'
       /** Kakite has just answered, and nobody else heard it. It says so until something else is said. */ after?:
-        | { wasOff: boolean }
+        | { wasOff: boolean; /** What you asked. It stays over the answer. */ words?: string | undefined }
         | undefined
       /** You pressed Answer while your camera was off, and your hands aren't up yet. */ waits?: true | undefined
     }
@@ -65,7 +65,8 @@ export function getsAfter(now: Gets, it: Happens): Gets {
       if (it.is === 'theirs' || it.is === 'not now') return PEOPLE_GET_IT
       return it.is === 'only me' ? { to: 'kakite', at: 'asks', words: now.words, wasOff: false } : now
     case 'kakite':
-      if (it.is === 'answered') return { to: 'people', after: { wasOff: now.wasOff } }
+      if (it.is === 'answered')
+        return { to: 'people', after: { wasOff: now.wasOff, ...(now.words && { words: now.words }) } }
       // It has your question already. From here only its answer changes who gets what you sign.
       if (it.is === 'asks') return { ...now, at: 'asks', words: it.words }
       if (now.at === 'asks') return it.is === 'nothing' ? { ...now, at: 'waits' } : now
@@ -77,13 +78,18 @@ export function getsAfter(now: Gets, it: Happens): Gets {
 
 export const ONLY_KAKITE = 'Only to Kakite',
   NOBODY_YET = 'To nobody yet',
-  ALOUD = 'Out loud'
+  ALOUD = 'Out loud',
+  /** They're the ones in the picture, and show a sign. */ THEM = 'Them'
 /** `names`: everybody's you know, and never yours. */
 export const theirLabel = (names: readonly string[], many = names.length) =>
   many > 1 ? 'To everybody' : names[0] ? `To ${names[0]}` : ALOUD
-/** At your picture. It always says who gets it. */
-export const labelOf = (gets: Gets, names: readonly string[], many?: number) =>
-  gets.to === 'kakite' ? ONLY_KAKITE : gets.to === 'nobody' ? NOBODY_YET : theirLabel(names, many)
+/** At your picture. It always says who gets it. `isBack`: Kakite has just answered you, so it says that it's theirs again. */
+export const labelOf = (gets: Gets, names: readonly string[], many?: number, isBack = false) =>
+  gets.to === 'kakite'
+    ? ONLY_KAKITE
+    : gets.to === 'nobody'
+      ? NOBODY_YET
+      : `${theirLabel(names, many)}${isBack ? ' again' : ''}`
 /** After Kakite has answered: where your words go from now on. */
 export const nextGoes = (names: readonly string[], many = names.length) =>
   many > 1

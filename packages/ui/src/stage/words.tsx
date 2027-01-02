@@ -5,10 +5,12 @@ import { device } from '../engine/device.ts'
 import { useEngine } from '../use/provider.tsx'
 import { Answer, AsksYou, Says, WhoseIsIt, YourQuestion, YourTurn } from './ask.tsx'
 import { LETTERS, YOUR_LETTERS } from './letters.ts'
+import { TheyLearn } from './learn.tsx'
 import { Before, Heard, OnItsWay, YourWords } from './mine.tsx'
 import { Note } from './note.tsx'
 import type { OnStage } from './on-stage.ts'
 import { TheirWords } from './theirs.tsx'
+import { TheyType } from './they-type.tsx'
 import { TypesHere } from './types.tsx'
 
 export function Words({
@@ -71,6 +73,15 @@ export function Words({
         <>
           <Before on={on} />
           <Says more="Turn the computer a little, so it sees them.">Show the sign to the camera.</Says>
+        </>
+      )
+    case 'they type':
+      return <TheyType on={on} />
+    case 'they learn':
+      return (
+        <>
+          {isLarge && stands.words && <Before on={on} />}
+          <TheyLearn on={on} words={stands.words} />
         </>
       )
     case 'names':

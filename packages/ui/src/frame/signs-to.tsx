@@ -9,7 +9,6 @@ import { Own } from '../moments/sign-it.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { useWhere } from '../parts/which-window.tsx'
 import { useNote } from '../use/note.ts'
-import { lesson } from '../use/phrases.ts'
 import { useEngine } from '../use/provider.tsx'
 import { ALL_IT_SAYS, WHAT_IT_SAYS, type Meant } from '../use/signer.ts'
 import type { Selecting } from './about.tsx'
@@ -77,8 +76,7 @@ export function useSignsTo({
     const its = withName(words, engine.me.name())
     if (who === 'me') return void signs.signTo(its)
     if (engine.link.isWithGuests()) return tell({ words: 'That works when they sit in front of you.' })
-    if (engine.room.isTalking()) lesson.set(its)
-    else go(addressOf('in-person', 'show', its))
+    go(addressOf('in-person', 'show', its))
   }
 
   return { signIt, showThem }

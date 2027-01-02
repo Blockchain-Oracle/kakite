@@ -1,5 +1,5 @@
 {
-  "packages/ui/src/look/talk.css": 1558,
+  "packages/ui/src/look/talk.css": 1498,
   "packages/ui/src/look/library.css": 1122,
   "packages/ui/src/look/places.css": 1093,
   "packages/ui/src/look/first.css": 978,
@@ -10,7 +10,7 @@
   "apps/web/app/t/[code]/visit.css": 585,
   "packages/ui/src/look/apps.css": 549,
   "packages/ui/src/places/kept-talk.tsx": 530,
-  "packages/ui/src/frame/shape.tsx": 529,
   "packages/ui/src/data/played.ts": 525,
+  "packages/ui/src/frame/shape.tsx": 519,
   "packages/ui/src/frame/front.tsx": 511
 }

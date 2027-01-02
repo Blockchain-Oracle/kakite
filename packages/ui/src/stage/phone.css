@@ -32,7 +32,9 @@
   .talk-round[data-is='end'] i {
     width: 62px;
   }
+  /* Three, and two under them. */
   .talk-chips {
+    gap: 6px;
     padding-inline: 8px;
   }
   /* What was said last, as much of it as there's room for. */
@@ -61,10 +63,12 @@
     bottom: 4px;
   }
   .talk-chips > button {
-    font-size: 14.5px;
+    padding: 0 10px;
+    font-size: 14px;
   }
   /* The words need the room, and each of them says who it was. */
-  .talk-page:has(> .talk-middle > .talk-while) {
+  .talk-page:has(> .talk-middle > .talk-while),
+  .talk-page:has(> .talk-there):has(> .talk-middle > .talk-while) {
     --down: 8px;
   }
   .talk-page:has(> .talk-middle > .talk-while) > .talk-there {
@@ -89,7 +93,26 @@
 }
 
 /* A phone is short, and its own keyboard takes half of it. */
-.on-stage[data-tall] .stage-types > div {
+.on-stage[data-tall] .stage-says h2 {
+  font-size: 23px;
+}
+.on-stage[data-tall][data-is='they learn'] .stage-says h2 {
+  font-size: 21px;
+}
+.on-stage[data-tall] .stage-says > p {
+  margin-top: 4px;
+}
+.on-stage[data-tall] :is(.stage-acts, .stage-types) button {
+  padding: 0 12px;
+  font-size: 15px;
+}
+.on-stage[data-tall] .stage-they-type input {
+  height: 50px;
+}
+.on-stage[data-tall] .stage-acts {
+  margin-top: 10px;
+}
+.on-stage[data-tall] :is(.stage-acts, .stage-types > div) {
   flex-wrap: nowrap;
   overflow: auto hidden;
   scrollbar-width: none;
@@ -102,4 +125,13 @@
 }
 .on-stage[data-tall]:has(.stage-note) .room-line {
   display: none;
+}
+/* The words never lie over the picture. Where it's too low for both, what they said before goes first. */
+.on-stage[data-tall] .stage-words {
+  container: words / size;
+}
+@container words (max-height: 210px) {
+  .stage-before {
+    display: none;
+  }
 }

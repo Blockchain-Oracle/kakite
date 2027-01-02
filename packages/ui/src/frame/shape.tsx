@@ -19,7 +19,6 @@ import { deskPage, useDeskCamera } from '../use/desk-camera.ts'
 import { useCameraEdge } from '../use/edge.ts'
 import { useLeft } from '../use/me.ts'
 import { TakesContext, useNote } from '../use/note.ts'
-import { lesson } from '../use/phrases.ts'
 import { usePlayed } from '../use/played.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useShapeHeight } from '../use/shape-height.ts'
@@ -29,7 +28,6 @@ import { useSigningHere, useTakesFromNotch } from '../use/signing-here.ts'
 import { useGivesBack } from '../use/gives-back.ts'
 import { useTalkHere } from '../use/room.ts'
 import { useSecondsLeft } from '../use/signing.ts'
-import { useStore } from '../use/store.ts'
 import { useTheSigner } from '../use/the-signer.ts'
 import { useThings } from '../use/things.ts'
 import { useViewed } from '../use/viewed.ts'
@@ -44,7 +42,7 @@ import { InAnswer, ShapeContext, useFrontRef, USUAL, type Ask, type SignFor } fr
 import { DropHere, ShowingContext, Shown, useShowing } from './showing.tsx'
 import { WhatToSay } from '../moments/pick-answer.tsx'
 import { Signing } from '../moments/signing.tsx'
-import { TalkCamera, THEY_LEARN, THEY_TRY } from './talk-camera.tsx'
+import { TalkCamera } from './talk-camera.tsx'
 import { HandHere, TypeHere } from './type-here.tsx'
 
 const ONLY_A_NAME = 2
@@ -61,8 +59,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const [typing, setTyping] = useState(false)
   const [isUnused, setIsUnused] = useState(false)
   /** Somebody is in front of them. What's signed and typed is for that person, and only the hand here is for me. */
-  const [talk, setTalk] = useState<Talk>(),
-    teaches = useStore(lesson)
+  const [talk, setTalk] = useState<Talk>()
   const { camera, signing, setSigning, setWhat, isAtNotch, isBusyThere } = useSigningHere<
     SignFor & { byWave: boolean; byHands: boolean; isQuiet: boolean }
   >(path, Boolean(talk))
@@ -467,14 +464,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
                       />
                     </div>
                   )}
-                  {talk && (
-                    <TalkCamera
-                      suspended={Boolean(camera)}
-                      talk={talk}
-                      type={type}
-                      says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN}
-                    />
-                  )}
+                  {talk && <TalkCamera suspended={Boolean(camera)} talk={talk} type={type} />}
                   {types ? (
                     <TypeHere
                       says={says}

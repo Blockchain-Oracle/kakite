@@ -116,9 +116,15 @@ export function YourTurn({ on }: { on: OnStage }) {
 /** What Kakite said to you. Nobody heard it, and where your words go from now on stands under it. */
 export function Answer({ on, it, card }: { on: OnStage; it: Its; card?: ReactNode }) {
   const { gets, names, seats } = on,
-    wasOff = gets.to === 'people' && gets.after?.wasOff
+    { wasOff, words } = (gets.to === 'people' && gets.after) || {}
   return (
     <div className="stage-answer">
+      {/* What it understood. If that's wrong, the answer is too, and you see why. */}
+      {words && (
+        <p className="stage-asked" dir="auto">
+          <b>You</b> {words}
+        </p>
+      )}
       {it.isCard && card ? card : it.isYours ? <Kept it={it} /> : <Answered it={it} />}
       <p className="stage-nobody">
         <Check size={20} strokeWidth={3} aria-hidden />

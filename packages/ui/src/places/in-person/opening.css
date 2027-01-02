@@ -56,6 +56,10 @@
   font: 520 18px/1.4 var(--says);
   text-wrap: pretty;
 }
+.talk-begin > .talk-know {
+  margin: 8px 0 0;
+  font: 480 15.5px/1.5 var(--says);
+}
 .kakite-desk .talk-begins {
   display: grid;
   grid-template-columns: 28px 1fr;
