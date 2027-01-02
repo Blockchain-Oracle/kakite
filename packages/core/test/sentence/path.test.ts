@@ -7,13 +7,16 @@ import { holesIn, slotsIn } from '../../src/sentence/order-in.ts'
 import { canBeForIt, passesOn } from '../../src/sentence/an-order.ts'
 import { canBeName } from '../../src/sentence/name-for.ts'
 import { path } from '../../src/sentence/path.ts'
+import { SECRETS } from './secrets.ts'
 import { AT, mac, SENTENCES } from './sentences.ts'
+
+const ALL = { ...SENTENCES, ...SECRETS }
 
 const isIn = (want: unknown, got: unknown): boolean =>
   want && typeof want === 'object'
     ? Object.entries(want).every(([key, its]) => isIn(its, (got as Record<string, unknown> | undefined)?.[key]))
     : got === want
-for (const [group, lines] of Object.entries(SENTENCES))
+for (const [group, lines] of Object.entries(ALL))
   test(`rules 10 to 14: ${group}`, () => {
     const wrong = lines.flatMap(([words, [is, more = {}], here, to = 'kakite']) => {
       const got = path({ words, to }, { ...mac, ...here })
@@ -23,7 +26,7 @@ for (const [group, lines] of Object.entries(SENTENCES))
   })
 
 test('rule 78: whatever is for people is never done, not one sentence of all of them', () => {
-  for (const [words, , here] of Object.values(SENTENCES).flat())
+  for (const [words, , here] of Object.values(ALL).flat())
     for (const isHeard of [true, false])
       assert.equal(path({ words, to: 'people' }, { ...mac, ...here, isHeard }).is, isHeard ? 'said' : 'stands', words)
 })

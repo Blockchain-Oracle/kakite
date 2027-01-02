@@ -35,6 +35,7 @@ import {
 import { asksFirst, LUNCH, moved, moves, YOGA, YOGA_FRIDAY } from '../outside/moves.ts'
 import ADVERTS from './11/adverts.ts'
 import ATTACHED from './11/attached.ts'
+import CODE from './11/code.ts'
 import TIMES from './11/times.ts'
 
 const CHECK = 'Check my Gmail.',
@@ -403,4 +404,5 @@ export default {
   ...TIMES,
   ...ADVERTS,
   ...ATTACHED,
+  ...CODE,
 } satisfies Moments

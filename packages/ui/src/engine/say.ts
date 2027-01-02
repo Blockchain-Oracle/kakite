@@ -24,12 +24,14 @@ import { asName } from '@kakite/core/deeds/teach'
 import { asWritten, type Change } from '@kakite/core/kept/thing'
 import { device } from './device.ts'
 import type { Engine } from './engine.ts'
-import { newDoes, STILL_THERE_MS, type Orders, type SeveralNow } from './does.ts'
+import { newDoes, openPage, STILL_THERE_MS, type Orders, type SeveralNow } from './does.ts'
 import type { DayLooks, TimesLooks } from './days.ts'
 import type { HeapLooks, InboxLooks } from './inbox.ts'
 import type { PapersLooks } from './papers.ts'
 import { zoneHere } from './told-here.ts'
 
+/** Something they can open themselves. */
+export type Way = { says: string; does: () => void }
 /** How the place they're in shows it. Each of these takes the place of the one before. */
 /** `first`: a job has just begun. `all`: several go on, and they want to see each. */
 export type GoesOnWhy = 'how far' | 'twice' | 'first' | 'all'
@@ -37,8 +39,9 @@ export type Shows = {
   /** It's done. Without `undo` there's no way back, or nothing to go back to. */
   did: (says: string, undo?: () => void) => void
   asks: (says: string, choices: { says: string; does: () => void }[]) => void
-  /** `to`: a page they can open themselves. */
-  tells: (says: string, to?: { says: string; href: string }) => void
+  tells: (says: string, way?: Way) => void
+  /** A code to sign in: where it came. */
+  code: (ways: readonly Way[]) => void
   /** A timer, an alarm, a reminder or a note. It's there already. */
   kept: (one: Change, undo: () => void) => void
   /** It's still at it: how far it is, or that the same isn't begun twice. `first`: it has just begun, for the first of many times. */
@@ -221,10 +224,10 @@ export function newSay(engine: Engine) {
       if (taken.is === 'deed')
         return taken.it.deed === 'teach' ? teach(taken.it.with as With<'teach'>) : does.one(taken.it, words, place)
       if (taken.to) {
-        const { what } = taken.it.with
+        const { to } = taken
         return shows.tells('I can’t open it from here. You can.', {
-          says: `Open ${appAt(taken.to) ?? String(what)}`,
-          href: taken.to,
+          says: `Open ${appAt(to) ?? String(taken.it.with.what)}`,
+          does: () => openPage(to),
         })
       }
       shows.tells(taken.onTheMac ? 'That works in Kakite for Mac.' : 'That can’t be done here.')

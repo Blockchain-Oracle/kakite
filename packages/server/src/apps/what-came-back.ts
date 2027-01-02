@@ -1,5 +1,6 @@
 // What the brain is told about a job, and what's made of what comes back from their apps. The rules were tried on pretend apps and real ones: context/tools/brain/jobs.mjs and real.mjs. Change them only with those.
 import type { Detail, Reader } from '@kakite/core/cards/card'
+import { withoutCodes } from '@kakite/core/inbox/codes'
 import type { Link } from '@kakite/core/kept/job'
 import { randomBytes } from 'node:crypto'
 import { CUT, isFilled, OTHERS_IN_IT } from '../kinds.ts'
@@ -29,7 +30,24 @@ const namesIn = (codes: Codes) => {
 }
 /** Nobody outside can guess what we call one here, so no app can say that it's called "Maya". */
 const newCode = (many: number) => `code_${many + 1}_${randomBytes(3).toString('hex')}`
-function tidied(value: unknown, codes: Codes, name = '', deep = 0): unknown {
+
+/** An app sends the same letter once more, written for machines. Whoever thinks can read that too. */
+const FOR_MACHINES = /^[A-Za-z0-9+/_-]{16,}={0,2}$/,
+  /** What an email is about stands beside its words, and says what the number in it is for. */ A_LINE = 300,
+  MOST_BESIDE = 2_000
+const besideIn = (value: object, more: string) =>
+  [...Object.values(value).filter((one) => typeof one === 'string' && one.length <= A_LINE), more]
+    .join('\n')
+    .slice(0, MOST_BESIDE)
+/** A code to sign in is for their own eyes, so nobody who thinks ever hears it (rule 28). */
+function withoutTheirs(said: string, name: string, beside: string): string | undefined {
+  if (A_CODES_NAME.test(name) && !/\s/.test(said)) return said
+  const now = withoutCodes(said, beside)
+  if (now !== said || !FOR_MACHINES.test(said)) return now
+  const read = Buffer.from(said, 'base64url').toString()
+  return withoutCodes(read, beside) === read ? said : undefined
+}
+function tidied(value: unknown, codes: Codes, name = '', deep = 0, beside = ''): unknown {
   if (typeof value === 'string') {
     if (value.length > LONG_CODE && A_CODES_NAME.test(name) && !/[\s\p{Cc}]/u.test(value)) {
       const names = namesIn(codes),
@@ -44,17 +62,23 @@ function tidied(value: unknown, codes: Codes, name = '', deep = 0): unknown {
     }
     return CODED.test(value)
       ? undefined
-      : value.replaceAll(NOTHING_THERE, (gap) => (gap.includes('\n') ? '\n' : ' ')) || undefined
+      : withoutTheirs(
+          value.replaceAll(NOTHING_THERE, (gap) => (gap.includes('\n') ? '\n' : ' ')),
+          name,
+          beside,
+        ) || undefined
   }
   if (typeof value !== 'object' || value === null) return value ?? undefined
   if (deep > DEEPEST) return undefined
   if (Array.isArray(value))
-    return value.map((one) => tidied(one, codes, name, deep + 1)).filter((one) => one !== undefined)
+    return value.map((one) => tidied(one, codes, name, deep + 1, beside)).filter((one) => one !== undefined)
+  const near = besideIn(value, beside)
   // "Nobody else is in it" is worth more than an empty line: without it, nobody knows.
   return Object.fromEntries(
     Object.entries(value)
       .map(
-        ([key, is]) => [key, tidied(is, codes, key, deep + 1) ?? (OTHERS_IN_IT.test(key) ? null : undefined)] as const,
+        ([key, is]) =>
+          [key, tidied(is, codes, key, deep + 1, near) ?? (OTHERS_IN_IT.test(key) ? null : undefined)] as const,
       )
       .filter(([key, is]) => is !== undefined && (OTHERS_IN_IT.test(key) || !EMPTY.includes(JSON.stringify(is)))),
   )

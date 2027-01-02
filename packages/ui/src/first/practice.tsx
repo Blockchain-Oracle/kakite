@@ -8,6 +8,7 @@ import { useEngine } from '../use/provider.tsx'
 import { Capture } from './capture.tsx'
 import { useAdvance } from './journey.ts'
 import { Lend } from './lend.tsx'
+import { ITS_THEIRS } from '../moments/their-code.tsx'
 import { prompts, type Representative } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
 import { Ink } from './words.tsx'
@@ -225,6 +226,7 @@ function DoesIt({ said, back, next, cannot }: Doing) {
       did: (says, undo) => remember({ says, undo }),
       // What it says after Undo stands there already.
       tells: (says) => remember((had) => had ?? { says }),
+      code: () => remember({ says: ITS_THEIRS }),
       asks: cannot,
       goesOn: cannot,
       several: cannot,

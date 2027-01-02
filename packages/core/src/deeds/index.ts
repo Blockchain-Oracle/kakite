@@ -1,6 +1,7 @@
 // Everything Kakite can do, in one list (rule 69): for the buttons, for what you sign, and for the AI. Nothing else in the code knows a deed by its name.
 import { z } from 'zod'
 import { AGAIN } from './again.ts'
+import { CODE_TO_SIGN_IN } from './code.ts'
 import { COMPUTER, type OnComputer } from './computer.ts'
 import { DAY } from './day.ts'
 import type { At, Deed, Did } from './deed.ts'
@@ -26,6 +27,7 @@ export const DEEDS = {
   ...LOOKOUT,
   ...PUT_AWAY,
   ...ATTACHED,
+  ...CODE_TO_SIGN_IN,
   ...KAKITE,
 }
 export type DeedName = keyof typeof DEEDS

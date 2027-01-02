@@ -14,6 +14,7 @@ import { Inbox } from '../moments/inbox.tsx'
 import { JobIn } from '../moments/job.tsx'
 import { Line } from '../moments/line.tsx'
 import { Several } from '../moments/several.tsx'
+import { TheirCode } from '../moments/their-code.tsx'
 import { ToConnect } from '../moments/to-connect.tsx'
 import { YourDay } from '../moments/your-day.tsx'
 
@@ -47,8 +48,9 @@ export function showsInWindow(
       close()
       tell({ words: says, ...(undo && { undo }) })
     },
-    tells: (says, to) => {
-      if (to) return asks(says, [{ says: to.says, does: () => void window.open(to.href, '_blank', 'noopener') }])
+    code: (ways) => say(<TheirCode ways={ways} done={close} />),
+    tells: (says, way) => {
+      if (way) return asks(says, [way])
       close()
       tell({ words: says })
     },

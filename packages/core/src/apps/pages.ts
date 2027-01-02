@@ -67,7 +67,7 @@ export function pagesCalled(said: string, mine: readonly Mine[], how: { isOpened
         how,
       )
 }
-type Place = { says: string; is: string }
+export type Place = { says: string; is: string }
 /** Only in what they connected. */
 export function pagesOf(said: string, mine: readonly Mine[], { isOpened }: { isOpened: boolean }): Place[] {
   const of = ({ app, who = '', called }: Mine, isOne: boolean) => {
@@ -78,6 +78,15 @@ export function pagesOf(said: string, mine: readonly Mine[], { isOpened }: { isO
     return page ? [{ says: isOne ? name : `${name}, ${called ?? who}`, is: page.at(who) }] : []
   }
   return mine.flatMap((one) => of(one, mine.filter(({ app }) => app === one.app).length === 1))
+}
+
+/** Where their email lies. With none of it connected it's the one of the address they signed in with, and when that says nothing it's none. `only`: they said which. */
+export function inboxesOf(mine: readonly Mine[], who: string, only?: 'gmail' | 'outlook'): Place[] {
+  const own = /@(?:gmail|googlemail)\./i.test(who) ? 'gmail' : AT_HOME.test(who) ? 'outlook' : undefined,
+    theirs = mine.filter(({ app }) => !only || app === only),
+    app = only ?? own,
+    guessed: Mine[] = app ? [{ app, ...(app === own && { who }) }] : []
+  return pagesOf('inbox', theirs.some((one) => PAGES[one.app]) ? theirs : guessed, { isOpened: true })
 }
 
 /** What people call the app a page belongs to: “Gmail”, and not “mail.google.com”. */

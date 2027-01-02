@@ -46,13 +46,16 @@ for (const [, says] of mac.matchAll(/\bline\('([^']+)'(?=[^\n]*stays: 'long')/g)
 const shape = globSync('packages/ui/src/**/*.tsx', { cwd: root })
   .map((file) => readFileSync(join(root, file), 'utf8'))
   .join('\n')
-/** Inside <Own>, or as the one sentence of a line. */
+/** Inside <Own>, as the one sentence of a line, or with a name of its own. */
 const said = [
+  ...[...shape.matchAll(/<OwnSays words=\{([A-Z_]+)\}/g)]
+    .flatMap(([, name]) => [...shape.matchAll(new RegExp(`\\bconst ${name} = ('[^']+')`, 'g'))])
+    .map(([, its]) => ['', its.slice(1, -1)]),
   ...shape.matchAll(/<Own>([^<{]+)<\/Own>|<Line\b(?:(?!\bsays=)[^>])*\bsays=(?:"([^"]+)"|\{\w+ \?\? '([^']+)'\})/g),
 ].map(([, own, line, otherwise]) => own ?? line ?? otherwise)
 for (const says of SHAPE_SAYS) if (!said.includes(says)) console.log(`The shape doesn’t say this any more: ${says}`)
 for (const says of new Set(said))
-  if (!SHAPE_SAYS.includes(says) && !MAC_SAYS.includes(says))
+  if (!SHAPE_SAYS.includes(says) && !MAC_SAYS.includes(says) && !NO_NEED.has(says))
     console.log(`The shape says this too, and it isn’t in own.ts: ${says}`)
 const missing = parts.filter(({ signs }) => !films[nameOfFilm(signs, who)] && !refused[nameOfFilm(signs, who)]),
   seconds = secondsFor(missing)

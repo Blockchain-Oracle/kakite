@@ -5,6 +5,7 @@ import type { Written } from '@kakite/core/asking/writing'
 import { intoCalendar } from '@kakite/core/day/into-calendar'
 import type { WhichLetter } from '@kakite/core/inbox/thread'
 import { askedIn } from '@kakite/core/inbox/what-they-ask'
+import { withoutCodes } from '@kakite/core/inbox/codes'
 import { whomIn, wordsIn } from '@kakite/core/inbox/who-wrote'
 import { calledAs, firstName } from '@kakite/core/memory/who'
 import { partIsForIt, passesOn } from '@kakite/core/sentence/an-order'
@@ -117,7 +118,7 @@ export async function wordsFor(
   const its = await write(job.asker, {
     words: asked,
     wants: isOwn ? 'again' : 'reply',
-    selected: { words: letter, canChange: false },
+    selected: { words: withoutCodes(letter), canChange: false },
     ...(!from.signed && !isAgain && { tidy: 'nothing' }),
   })
   return its.is === 'more' ? undefined : its

@@ -1,6 +1,6 @@
 // Carries out what a rule found: one order, several in one sentence, or a name they teach it. Each says what came of it, and can be taken back.
 import { FIRST_APPS } from '@kakite/core/apps/app'
-import { appAt } from '@kakite/core/apps/pages'
+import { appAt, inboxesOf } from '@kakite/core/apps/pages'
 import { isCalendar } from '@kakite/core/day/event'
 import { whoseAre } from '@kakite/core/inbox/papers-of'
 import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
@@ -17,7 +17,7 @@ import { newStore, type Store } from '@kakite/core/store'
 import { asFault } from '@kakite/core/faults'
 import type { Engine } from './engine.ts'
 import { begin } from './jobs.ts'
-import type { Around, Shows } from './say.ts'
+import type { Around, Shows, Way } from './say.ts'
 import { zoneHere } from './told-here.ts'
 
 /** One order of several, and what came of it. */
@@ -81,12 +81,14 @@ const canTry = ({ way }: Orders[number]) => {
 const looksIn = (all: Orders | undefined) => {
   const [only, ...more] = all ?? []
   return only?.way.is === 'deed' &&
-    ['inbox', 'day', 'times', 'lookout', 'put_away', 'attached'].includes(only.way.it.deed) &&
+    ['inbox', 'day', 'times', 'lookout', 'put_away', 'attached', 'code'].includes(only.way.it.deed) &&
     !more.length
     ? only.way.it
     : undefined
 }
 
+/** In their own browser, next to what they have open. */
+export const openPage = (to: string) => void window.open(to, '_blank', 'noopener')
 const needs = (says: string, app: string, { shows }: Place) =>
   shows.connects(
     says,
@@ -171,7 +173,20 @@ export function newDoes(engine: Engine) {
     },
     lookout: (its: With<'lookout'>, words, place) => lookOut(its, words, place),
   }
+  /** Nobody looks for it. They get the way to where it came, and read it themselves. */
+  async function theirCode({ in: where }: With<'code'>, { around, shows }: Place) {
+    const open = engine.deeds.does('open'),
+      inMessages: Way[] = open
+        ? [{ says: 'Open Messages', does: () => void come({ deed: 'open', with: { what: 'Messages' } }, around) }]
+        : [],
+      who = (await engine.me.somebody().catch(() => null))?.email ?? '',
+      mail = inboxesOf(engine.things.appsNow(), who, where === 'mail' || where === 'texts' ? undefined : where)
+    shows.code(
+      where === 'texts' ? inMessages : mail.map(({ says, is }) => ({ says: `Open ${says}`, does: () => openPage(is) })),
+    )
+  }
   async function one(it: ToDo, words: string, { front, around, shows }: Place) {
+    if (it.deed === 'code') return theirCode(it.with as With<'code'>, { around, shows })
     const looks = LOOKS[it.deed]
     if (looks)
       return around.isPractice ? shows.tells(ONCE_IN) : looks(it.with as never, words, { front, around, shows })

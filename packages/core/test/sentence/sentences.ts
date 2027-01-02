@@ -92,7 +92,7 @@ const which: Partial<Here> = { question: { id: 'q', wants: 'one', choices: ['Goo
 
 /** The kind, and what has to be in it. */
 type Want = [Taken['is'], Record<string, unknown>?]
-type Line = [says: string, want: Want, here?: Partial<Here>, to?: Sentence['to']]
+export type Line = [says: string, want: Want, here?: Partial<Here>, to?: Sentence['to']]
 const deed = (name: DeedName, what: Record<string, unknown> = {}): Want => ['deed', { it: { deed: name, with: what } }],
   several = (...all: [words?: string, it?: Record<string, unknown>][]): Want => [
     'several',
@@ -300,15 +300,6 @@ export const SENTENCES: Record<string, Line[]> = {
     ['Open at seven', ['answered', { with: 'Open at seven' }], free],
     ['Stop', ['running', { id: 'signer' }], { ...free, running: [signer] }],
   ],
-  'a password': [
-    ['My password is hunter2', ['refused']],
-    ['Remember that my PIN is 4471', ['refused']],
-    ['The code for the front door is 4471', ['refused']],
-    ['Save this as my door code reminder: ring twice', ai],
-    ['I forgot my password, can you reset it?', ai, box],
-    ['sunflower seven', ['refused'], { now: { ...mac.now, password: true } }],
-    ['sunflower seven', ai, { now: { ...mac.now, password: 'unknown' } }],
-  ],
   'a card, a text, memory': [
     ['Send it', ['card', { does: 'send' }], card],
     ['Not Dad, Ben', ['card', { does: 'to', not: 'Dad', but: 'Ben' }], card],
@@ -492,3 +483,5 @@ export const SENTENCES: Record<string, Line[]> = {
       .split('|')
       .map((says): Line => [says, ai, box]),
 }
+
+export { ai, box, deed }

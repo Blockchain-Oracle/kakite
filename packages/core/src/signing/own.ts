@@ -62,6 +62,7 @@ export const SHAPE_SAYS = [
   'Show me, and I’ll look.',
   'Which one?',
   'Nothing here waits for an answer from you.',
+  'That’s a code to sign in. Look at it yourself.',
 ]
 
 /** Said when there's no way to fetch a film, so these are fetched while everything still works. */

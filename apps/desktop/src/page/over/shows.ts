@@ -10,6 +10,7 @@ import { Heap } from '@kakite/ui/moments/heap'
 import { Inbox } from '@kakite/ui/moments/inbox'
 import { Attached } from '@kakite/ui/moments/papers'
 import { Several } from '@kakite/ui/moments/several'
+import { TheirCode } from '@kakite/ui/moments/their-code'
 import { ToConnect } from '@kakite/ui/moments/to-connect'
 import { YourDay } from '@kakite/ui/moments/your-day'
 import { createElement, type ReactNode } from 'react'
@@ -32,7 +33,8 @@ export const showsAtNotch = ({ says, hang, next, look, begun, instead }: Notch):
       done: Boolean(undo) && !instead.length,
     }),
   asks: (what, choices) => says(what, { stays: 'waits', acts: choices }),
-  tells: (what) => says(what, { stays: 'long', acts: instead }),
+  tells: (what, way) => says(what, { stays: way ? 'waits' : 'long', acts: way ? [way, ...instead] : instead }),
+  code: (ways) => hang(createElement(TheirCode, { ways, done: next })),
   kept: (one, undo) =>
     isDueKind(one) || isRoutine(one)
       ? hang(createElement(JustSet, { one, undo, done: next }))
