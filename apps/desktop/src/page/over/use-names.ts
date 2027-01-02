@@ -81,7 +81,7 @@ export function useNames(shape: Shape, { lastInRef, put }: Putting) {
   const stand = (made = there.now()?.made, refused = 0) => {
     set({ made, isBusy: false, refused })
     const [gap] = made ? gapsIn(made.note) : []
-    hang(whatRef.current, made && GOES, undefined, gap)
+    hang(whatRef.current, { asks: made && GOES, marks: gap, about: there.now()?.asked?.selected })
   }
   const pick = async (at: number) => {
     const its = there.now(),

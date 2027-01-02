@@ -29,7 +29,7 @@ export function useBox({ show, roundRef, hang, next, line }: Shape, refuse: () =
     } else if (found === 'gap') {
       if (isWanted) refuse()
     } else if (isWanted)
-      hang(createElement(InTheBox, { key: found.card, first: found.card, done: next }), undefined, found.card)
+      hang(createElement(InTheBox, { key: found.card, first: found.card, done: next }), { of: found.card })
     else box.leave(found.card)
     return true
   }

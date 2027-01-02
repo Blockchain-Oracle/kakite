@@ -7,6 +7,7 @@ import type { Made } from '@kakite/ui/data/making'
 import { ANSWERS } from '@kakite/ui/moments/card'
 import { AsksGap } from '@kakite/ui/moments/gaps'
 import { GAVE_ORDERS } from '@kakite/ui/moments/offered'
+import { SignIt } from '@kakite/ui/moments/sign-it'
 import { Names } from '@kakite/ui/parts/names'
 import { useStore } from '@kakite/ui/use/store'
 
@@ -49,6 +50,7 @@ export function NamesThere({
     language = got.offered[0]?.language
   return (
     <div className="reply names-there offered" data-looks={isBusy ? '' : undefined}>
+      {its.asked?.selected && <SignIt byRequest words={its.asked.selected} />}
       <Names label={ANSWERS} of={got.offered.map(({ says }) => says)} now={at} pick={pick} isBusy={isBusy} />
       {whom.length > 0 && <Names label="Who gets it" of={whom.map(toWhom)} now={its.to} pick={to} isBusy={isBusy} />}
       {language && !made && <p>It goes out in {languageName(language)}.</p>}

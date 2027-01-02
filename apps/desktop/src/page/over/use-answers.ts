@@ -4,6 +4,7 @@ import { type Unseen } from '@kakite/core/asking/seeing'
 import { Fault as AFault, asFault, FAULTS } from '@kakite/core/faults'
 import { asChange, type Of } from '@kakite/core/kept/kept'
 import { type Body } from '@kakite/core/kept/thing'
+import { newStore } from '@kakite/core/store'
 import { lookUp, othersOf, thinkOf } from '@kakite/ui/data/answering'
 import { theLast } from '@kakite/ui/data/last'
 import type { Made } from '@kakite/ui/data/making'
@@ -15,7 +16,8 @@ import { Line as Says } from '@kakite/ui/moments/line'
 import { ToldCard } from '@kakite/ui/moments/told-card'
 import { WAITS_FOR_NONE } from '@kakite/ui/moments/offered'
 import { useEngine } from '@kakite/ui/use/provider'
-import { createElement, useEffect, useEffectEvent, useRef } from 'react'
+import { useStore } from '@kakite/ui/use/store'
+import { createElement, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { LooksHow, Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { CLOSED, IN_SHORT, toOf, withUnder } from './under.ts'
@@ -65,6 +67,7 @@ export function useAnswers({
     orders,
     signIn,
     foldCamera,
+    reading,
   } = shape
   const { lastInRef } = putting
   const { notSeen } = screen
@@ -76,6 +79,9 @@ export function useAnswers({
     looksItselfRef = useRef(false)
   /** The same window once more: nobody has to think twice. */
   const beforeRef = useRef<{ saw: string; its: Awaited<ReturnType<typeof thinkOf>> }>(undefined)
+  /** Somebody thinks of answers to what was just signed to them, so the camera waits for those. */
+  const [thinks] = useState(() => newStore(false)),
+    isThinking = useStore(thinks)
   /** The line round the window goes, and what was drawn there before stays. */
   const stopsLooking = () => {
     looksItselfRef.current = false
@@ -177,7 +183,7 @@ export function useAnswers({
     stopsLooking()
     if (!(thought instanceof AFault)) {
       const { got, people } = thought
-      if (got.offered.length) return hang(names.begins(got, { asked, target, people }))
+      if (got.offered.length) return hang(names.begins(got, { asked, target, people }), { about: asked.selected })
       return got.tried ? orders() : line(WAITS_FOR_NONE, { stays: 'long' })
     }
     const { code } = thought
@@ -213,22 +219,33 @@ export function useAnswers({
           : asked,
       ),
       isHere = engine.me.whileHere(),
-      its =
-        beforeRef.current?.saw === saw
-          ? beforeRef.current.its
-          : await thinkOf(engine, { ...asked, byItself: true }).catch(() => undefined)
+      its = beforeRef.current?.saw === saw ? beforeRef.current.its : await answersFor(asked, Boolean(read))
     // Whoever is here by now may be somebody else.
     if (!isHere() || audience !== audienceNow()) return
     if (its) beforeRef.current = { saw, its }
     if (mine === roundRef.current && looksItselfRef.current) stopsLooking()
-    if (its?.got.offered.length && isStill())
+    if (its?.got.offered.length && isStill()) {
+      // It was signed to them. From here on they answer, and the camera stays for that.
+      if (read) reading(false)
       setNow(
         withUnder({
           is: 'says',
           automatic: true,
           what: names.begins(its.got, { asked, people: its.people }),
+          about: read?.words,
         }),
       )
+    }
+  }
+  const answersFor = async (asked: ToAnswer, wasRead: boolean) => {
+    thinks.set(wasRead)
+    try {
+      return await thinkOf(engine, { ...asked, byItself: true })
+    } catch {
+      return undefined
+    } finally {
+      thinks.set(false)
+    }
   }
   const looksItself = async (isStill: () => boolean) => {
     looksItselfRef.current = true
@@ -294,6 +311,7 @@ export function useAnswers({
 
   return {
     handsInRef,
+    isThinking,
     looksItselfRef,
     beforeRef,
     stopsLooking,

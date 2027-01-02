@@ -59,6 +59,27 @@ const there = (
     await after?.(it)
   },
 })
+const MEET = 'Can we meet on Friday?'
+/** On the Mac they mark her words and press their key: somebody signs them, and then the answers stand there. On the web it's a button under her letter. */
+function signedFirst(after?: (it: Outside) => Promise<void>): Moment {
+  const its = there(inGmail([MEET], FRIDAY, { offers: true }), 'Yes, gladly', after),
+    where = {
+      cursor: 'nowhere' as const,
+      app: 'Chrome',
+      target: 'the letter',
+      selected: { words: MEET, canChange: false, isCut: false },
+    }
+  return {
+    behind: its.behind && { ...its.behind, selected: MEET },
+    facts: { ...its.facts, mac: { ...its.facts?.mac, here: () => where } },
+    async notch(it) {
+      if (onWeb()) return its.notch?.(it)
+      it.tell('start', { ...where, top: TOP })
+      await it.sees('Yes, gladly')
+      await after?.(it)
+    },
+  }
+}
 const may = { offers: true },
   hers = inGmail([LUNCH], THREE, may)
 
@@ -107,7 +128,20 @@ export default {
     },
     inKakite(2),
   ),
-  signed: there(inGmail(['Can we meet on Friday?'], FRIDAY, may), 'Yes, gladly'),
+  signed: signedFirst(),
+  // Long after her words were signed, they can still sign their answer.
+  signedstays: signedFirst(async ({ passes }) => {
+    await passes(12_000)
+  }),
+  signedyes: signedFirst(async ({ press, sees }) => {
+    await press('Yes, gladly')
+    await sees(onWeb() ? 'Send' : 'Yes, gladly')
+  }),
+  // And once more, when the answers stand there already.
+  signedto: signedFirst(async ({ signs, sees }) => {
+    await signs('Sign it to me.')
+    if (onWeb()) await sees('Slower')
+  }),
   // “Answer Maya.”, and nothing of hers is there: somebody who thinks looks for it.
   answerno: look(
     {

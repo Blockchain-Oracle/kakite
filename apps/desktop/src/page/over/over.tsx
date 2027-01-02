@@ -134,8 +134,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
         <div className="reply hangs">
           <Opened key={path} id={id!} isAlone={only !== undefined} />
         </div>,
-        undefined,
-        id,
+        { of: id },
       )
     else open(path)
   }
@@ -160,8 +159,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     still = useHeld(now, about)
   const usual = onGlass === 'pen' ? 'Draw round it' : undefined
   const drawn = onGlass === 'drawing' ? clearGlass : undefined
-  // Under an answer about it, it's clear already.
-  const isClear = last?.is === 'answer' && last.of === about?.words
+  // Under an answer about it, or the answers to it, it's clear already.
+  const isClear = about && (last?.is === 'answer' ? last.of : hanging?.about) === about.words
   const what =
     onGlass === 'round' ? (
       <About drop={clearGlass}>About what you drew round</About>

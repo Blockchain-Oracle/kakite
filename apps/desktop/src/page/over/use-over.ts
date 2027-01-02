@@ -105,7 +105,7 @@ export function useOver() {
     versions = useVersions({ shape, putting, answers, take }),
     takes = useTake({ shape, putting, screen, answers, versions, signs, toFront, setBegun, meant })
   const { letMe, lastInRef, inserted, put, again } = putting,
-    { handsInRef, looksItselfRef, beforeRef, stopsLooking, openPlace, byItself } = answers
+    { handsInRef, isThinking, looksItselfRef, beforeRef, stopsLooking, openPlace, byItself } = answers
 
   /** Nobody pressed anything, so it says why it's off, and how it comes back. */
   const saysWhyItsOff = async () => {
@@ -133,10 +133,10 @@ export function useOver() {
   const closes = useEffectEvent(() => closeCamera())
   const short = signs.shown?.is === 'short'
   useEffect(() => {
-    if (!readingSelection || isAt) return
+    if (!readingSelection || isAt || isThinking) return
     const timer = setTimeout(closes, short ? SHORT_END_MS : SELECTION_END_MS)
     return () => clearTimeout(timer)
-  }, [readingSelection, isAt, short])
+  }, [readingSelection, isAt, isThinking, short])
   /** What they selected was signed to them. If it's a message, the answers to it come now. */
   const wasAtRef = useRef(false)
   const isRead = useEffectEvent(() => {

@@ -41,6 +41,7 @@ export type Says = {
   automatic?: true
   /** What the camera asks for meanwhile. */ asks?: string | undefined
   /** The words of theirs it asks about, marked where they stand. */ marks?: string | undefined
+  /** What they selected, when this is about it anyway. */ about?: string | undefined
   /** What there is to say about it, under it. */ more?: ReactNode
 }
 
